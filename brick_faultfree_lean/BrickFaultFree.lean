@@ -1,0 +1,8 @@
+import BrickFaultFree.Main
+import BrickFaultFree.General
+import BrickFaultFree.Paper
+import BrickFaultFree.Minimal
+import BrickFaultFree.Algorithm
+import BrickFaultFree.Figures
+import BrickFaultFree.Related
+import BrickFaultFree.PillarChoice

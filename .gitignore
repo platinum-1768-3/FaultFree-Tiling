@@ -1,0 +1,17 @@
+# Lean と Python の生成物
+.lake/
+__pycache__/
+*.pyc
+# 論文の組版の生成物 (検査の記録の *.log は残す)
+faultfree_tiling_paper/faultfree_tiling_paper.aux
+faultfree_tiling_paper/faultfree_tiling_paper.entoc
+faultfree_tiling_paper/faultfree_tiling_paper.log
+faultfree_tiling_paper/faultfree_tiling_paper.out
+faultfree_tiling_paper/faultfree_tiling_paper.toc
+# fig8_overlay.py が書き出す別刷り
+faultfree_tiling_paper/fig8_overlay.aux
+faultfree_tiling_paper/fig8_overlay.log
+faultfree_tiling_paper/fig8_overlay.out
+faultfree_tiling_paper/fig8_overlay.pdf
+faultfree_tiling_paper/fig8_overlay.png
+faultfree_tiling_paper/fig8_overlay.tex

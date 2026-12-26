@@ -1,0 +1,59 @@
+% 図 2 (依存グラフ)。矢印は dep_check.py が証明中の参照と照合する。節点の名前は \label の : を - に替えたもの。
+\begin{tikzpicture}[x=1cm,y=.92cm,>={Stealth[length=1.8mm]},line width=.45pt,
+ n/.style={draw,fill=white,rounded corners=1.5pt,align=center,font=\scriptsize,inner sep=2pt,minimum width=25mm,minimum height=7.6mm},
+ r/.style={n,line width=1.3pt}, g/.style={draw=black!45,dashed,rounded corners=3pt,inner sep=4pt}, b/.style={black!55}]
+\node[n] (lem-band) at (3.35,-1.2) {補題\ref{lem:band}\\上端の二つの幅};
+\node[n] (prop-G1) at (6.7,0) {命題\ref{prop:G1}\\\Gone の必要性};
+\node[n] (prop-G2) at (6.7,-1.2) {命題\ref{prop:G2}\\\Gtwo の必要性};
+\node[n] (prop-G3) at (6.7,-2.4) {命題\ref{prop:G3}\\\Gthree の必要性};
+\node[n] (lem-D) at (3.35,-4.2) {補題\ref{lem:D}\\基本形 $D$};
+\node[n] (lem-Eb) at (3.35,-5.45) {補題\ref{lem:Eb}\\横幅を $b$ 広げる};
+\node[n] (lem-E) at (3.35,-6.7) {補題\ref{lem:E}\\基本形 $E$};
+\node[n] (lem-grow) at (3.35,-7.95) {補題\ref{lem:grow}\\$a=1$ で縦横に広げる};
+\node[n] (lem-F) at (3.35,-9.2) {補題\ref{lem:F}\\基本形 $F_1$, $F_2$};
+\node[n] (prop-I) at (6.7,-4.6) {命題\ref{prop:I}\\$a\ge2$, $ab\mid m$};
+\node[n] (prop-II) at (6.7,-6.1) {命題\ref{prop:II}\\$a\ge2$, $a\mid m$, $b\mid n$};
+\node[n] (prop-one) at (6.7,-7.7) {命題\ref{prop:one}\\$a=1$, $b\ge3$};
+\node[n] (prop-domino) at (6.7,-9.2) {命題\ref{prop:domino}\\$a=1$, $b=2$};
+\begin{scope}[on background layer]
+\node[g,fit=(prop-G1)(prop-G2)(prop-G3)] (N) {};
+\node[g,fit=(prop-I)(prop-II)(prop-one)(prop-domino)] (S) {};
+\end{scope}
+\node[font=\scriptsize\bfseries\gtfamily,above] at (N.north) {必要性};
+\node[font=\scriptsize\bfseries\gtfamily,above] at (S.north) {十分性};
+\node[r] (thm-main) at (10.1,-3.2) {定理\ref{thm:main}\\主定理};
+\node[r] (cor-nontrivial) at (14.0,-3.2) {系\ref{cor:nontrivial}\\二枚以上の場合};
+\node[n] (prop-gcd) at (10.1,0) {命題\ref{prop:gcd}\\最大公約数で割る};
+\node[n] (lem-one) at (10.1,-1.1) {補題\ref{lem:one}\\$1\times1$ の場合};
+\node[r] (thm-general) at (14.0,-1.1) {定理\ref{thm:general}\\すべての $a,b$};
+\node[n] (lem-bound) at (10.1,-6.6) {補題\ref{lem:bound}\\盤面の大きさの下限};
+\node[n] (lem-rep) at (10.1,-8.8) {補題\ref{lem:rep}\\解が二組以上の条件};
+\node[r] (cor-minimal) at (14.0,-6.6) {系\ref{cor:minimal}\\面積が最小の盤面};
+\draw[->,line width=.9pt] (N.south east)--(thm-main);
+\draw[->,line width=.9pt] (S.north east)--(thm-main);
+\draw[->] (thm-main)--(cor-nontrivial);
+\draw[->] (prop-gcd)--(thm-general);
+\draw[->] (lem-one)--(thm-general);
+\draw[->] (thm-main)--(thm-general.south west);
+\draw[->] (cor-nontrivial)--(cor-minimal);
+\draw[->] (lem-band)--(prop-G2);
+\draw[->] (lem-D)--(prop-I);
+\draw[->] (lem-Eb)--(prop-I);
+\draw[->] (lem-Eb)--(prop-II);
+\draw[->] (lem-E)--(prop-II);
+\draw[->] (lem-Eb.west) to[out=200,in=160,looseness=1.3] (lem-grow.west);
+\draw[->] (lem-grow)--(prop-one);
+\draw[->] (lem-F)--(prop-one);
+\draw[->] (lem-grow)--(prop-domino);
+\draw[->] (lem-F)--(prop-domino);
+\draw[->,b] (lem-bound)--(prop-I.east);
+\draw[->,b] (lem-bound)--(prop-II.east);
+\draw[->,b] (lem-bound)--(prop-one.east);
+\draw[->,b] (lem-bound)--(cor-nontrivial);
+\draw[->,b] (lem-bound)--(cor-minimal);
+\draw[->,b] (lem-rep)--(lem-bound);
+\draw[->,b] (lem-rep.west)--(8.5,-8.8)--(8.5,-2)--(prop-G2.east);
+\draw[->,b] (lem-rep)--(prop-domino.east);
+\draw[->,b] (lem-rep.north west)--(prop-I.south east);
+\draw[->,b] (lem-rep)--(cor-minimal);
+\end{tikzpicture}%

@@ -1,0 +1,30 @@
+name = "Twsf030407"
+version = "1.0.0"
+description = "Formalization of the claims of a Taiwanese science-fair project (030407, 2014) on fault-free rectangles"
+keywords = ["combinatorics", "tilings", "fault-free"]
+homepage = "https://github.com/platinum-1768-3/FaultFree-Tiling"
+# ファイルの種類ごとのライセンスの区分と、対象外のデータは、いちばん上の README.md のライセンスの節のとおり
+# (The split of licenses by file type, and the data not covered by them, are stated in the License section of the top-level README.md.)
+license = "Apache-2.0"
+licenseFiles = ["../LICENSE"]
+defaultTargets = ["Twsf030407", "Twsf030407Checks"]
+# Mathlib は module 方式のファイルから読み込まれることを想定している。このフォルダのファイルは従来の方式なので、
+# その旨の定型の警告を出さないようにする (警告は読み込みの連鎖ごとに繰り返され、ビルドの記録が巨大になる)。
+allowNonModules = true
+
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.37.0"
+
+# `../brick_faultfree_lean/BrickFaultFree` の写し (変更していない)。`tools/check_vendor.py` で一致を確かめられる。
+[[lean_lib]]
+name = "BrickFaultFree"
+
+[[lean_lib]]
+name = "Twsf030407"
+
+# 検査用のファイル。ライブラリではないが、全体のビルドの対象に入れてある (公理か宣言の個数が違えば lake build が失敗する)。
+[[lean_lib]]
+name = "Twsf030407Checks"
+roots = ["AxiomCheck"]

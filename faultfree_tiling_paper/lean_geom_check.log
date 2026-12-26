@@ -1,0 +1,19 @@
+D 長方形 11 個、並び順も一致
+E 長方形 11 個、並び順も一致
+F1 長方形 11 個、並び順も一致
+F2 長方形 13 個、並び順も一致
+d65.tex 寸法 True Leanの集合と一致 True (敷き詰め,縦切れ目,横切れ目,枚数) (True, [], [], 15)
+d68.tex 寸法 True Leanの集合と一致 True (敷き詰め,縦切れ目,横切れ目,枚数) (True, [], [], 24)
+D0.tex 寸法 True Leanの集合と一致 True (敷き詰め,縦切れ目,横切れ目,枚数) (True, [], [], 33)
+D.tex 寸法 True Leanの集合と一致 True (敷き詰め,縦切れ目,横切れ目,枚数) (True, [], [], 52)
+E0.tex 寸法 True Leanの集合と一致 True (敷き詰め,縦切れ目,横切れ目,枚数) (True, [], [], 35)
+E.tex 寸法 True Leanの集合と一致 True (敷き詰め,縦切れ目,横切れ目,枚数) (True, [], [], 45)
+F1.tex 寸法 True Leanの集合と一致 True (敷き詰め,縦切れ目,横切れ目,枚数) (True, [], [], 30)
+F2.tex 寸法 True Leanの集合と一致 True (敷き詰め,縦切れ目,横切れ目,枚数) (True, [], [], 36)
+ex3.tex 寸法 True Leanの集合と一致 True (敷き詰め,縦切れ目,横切れ目,枚数) (True, [], [], 52)
+ex4.tex 寸法 True Leanの集合と一致 True (敷き詰め,縦切れ目,横切れ目,枚数) (True, [], [], 64)
+ex5.tex 寸法 True Leanの集合と一致 True (敷き詰め,縦切れ目,横切れ目,枚数) (True, [], [], 64)
+d66.tex 寸法 True Leanの集合と一致 True (敷き詰め,縦切れ目,横切れ目,枚数) (True, [2], [], 18)
+図 3 True 15 枚
+図 4 True 8 枚
+食い違い 0 比較 854

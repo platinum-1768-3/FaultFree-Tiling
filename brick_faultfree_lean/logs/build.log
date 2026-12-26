@@ -1,0 +1,180 @@
+# lake build の記録。Mathlib はビルド済みのものを使い、このフォルダの分は、まっさらな状態からビルドした。
+✔ [2186/2239] Built BrickFaultFree.Defs (776ms)
+✔ [2188/2239] Built BrickFaultFree.Basic (1.0s)
+✔ [2190/2239] Built BrickFaultFree.Weight (1.0s)
+✔ [2192/2239] Built BrickFaultFree.Scale (1.2s)
+✔ [2194/2239] Built BrickFaultFree.Necessity (3.6s)
+✔ [2196/2239] Built BrickFaultFree.Bounds (1.0s)
+✔ [2198/2239] Built BrickFaultFree.Tiles (1.5s)
+✔ [2200/2239] Built BrickFaultFree.Surgery (3.4s)
+✔ [2202/2239] Built BrickFaultFree.BaseD (13s)
+✔ [2204/2239] Built BrickFaultFree.CaseI (868ms)
+✔ [2206/2239] Built BrickFaultFree.CaseII (4.8s)
+✔ [2208/2239] Built BrickFaultFree.CaseOne (10s)
+✔ [2210/2239] Built BrickFaultFree.CaseTwo (1.8s)
+✔ [2212/2239] Built BrickFaultFree.Sufficiency (931ms)
+✔ [2214/2239] Built BrickFaultFree.Main (1.1s)
+✔ [2216/2239] Built BrickFaultFree.General (1.1s)
+✔ [2218/2239] Built BrickFaultFree.Minimal (2.0s)
+✔ [2220/2239] Built BrickFaultFree.Paper (1.1s)
+✔ [2222/2239] Built BrickFaultFree.Algorithm (2.3s)
+✔ [2224/2239] Built BrickFaultFree.Related (1.9s)
+✔ [2226/2239] Built BrickFaultFree.Figures (14s)
+✔ [2228/2239] Built BrickFaultFree.PillarChoice (7.5s)
+✔ [2230/2239] Built BrickFaultFree (662ms)
+✔ [2233/2239] Built StatementCheck (916ms)
+ℹ [2235/2239] Built EvalExample (892ms)
+info: EvalExample.lean:30:0: some
+  ([(0, 0, true), (0, 4, false), (0, 10, true), (0, 14, true), (0, 18, true), (0, 22, true), (0, 26, false),
+      (4, 4, false), (4, 26, false), (6, 0, true), (6, 10, false), (6, 16, true), (6, 20, false), (8, 4, false),
+      (8, 26, false), (10, 10, false), (10, 20, false), (12, 0, false), (12, 6, true), (12, 16, true), (12, 26, false),
+      (14, 10, false), (14, 20, false), (16, 0, false), (16, 26, false), (18, 6, false), (18, 12, false),
+      (18, 18, true), (18, 22, true), (20, 0, false), (20, 26, false), (22, 6, false), (22, 12, false), (24, 0, false),
+      (24, 18, true), (24, 22, true), (24, 26, false), (26, 6, false), (26, 12, false), (28, 0, false), (28, 26, false),
+      (30, 6, false), (30, 12, false), (30, 18, true), (30, 22, true), (32, 0, false), (32, 26, false), (34, 6, false),
+      (34, 12, false), (36, 0, false), (36, 18, true), (36, 22, false), (36, 28, true), (38, 6, false), (38, 12, false),
+      (40, 0, false), (40, 22, false), (42, 6, true), (42, 10, true), (42, 14, true), (42, 18, true), (42, 28, true),
+      (44, 0, false), (44, 22, false)],
+    66)
+info: EvalExample.lean:32:0: some (64, 64)
+info: EvalExample.lean:34:0: some true
+ℹ [2237/2239] Built AxiomCheck (1.7s)
+info: AxiomCheck.lean:17:0: 1400 個の宣言を調べ、標準以外の公理への依存はなかった
+info: AxiomCheck.lean:32:0: 'BrickFaultFree.hasFaultFreeTiling_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:33:0: 'BrickFaultFree.exists_nontrivial_faultFree_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:34:0: 'BrickFaultFree.hasFaultFreeTiling_iff_graham' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:35:0: 'BrickFaultFree.necessity' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:36:0: 'BrickFaultFree.necessity_12' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:37:0: 'BrickFaultFree.sufficiency' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:38:0: 'BrickFaultFree.dvd_of_isTiling' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:39:0: 'BrickFaultFree.exists_wide_band' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:40:0: 'BrickFaultFree.twoPosReps_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:41:0: 'BrickFaultFree.hasFaultFreeTiling_caseI' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:42:0: 'BrickFaultFree.hasFaultFreeTiling_caseII' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:43:0: 'BrickFaultFree.hasFaultFreeTiling_one' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:44:0: 'BrickFaultFree.surgery' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:45:0: 'BrickFaultFree.widenTimes_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:46:0: 'BrickFaultFree.grow_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:47:0: 'BrickFaultFree.baseD_isTiling' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:48:0: 'BrickFaultFree.baseD_faultFree' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:49:0: 'BrickFaultFree.baseE_isTiling' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:50:0: 'BrickFaultFree.baseE_faultFree' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:51:0: 'BrickFaultFree.baseD_right_stack' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:52:0: 'BrickFaultFree.baseE_right_stack' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:53:0: 'BrickFaultFree.faultFree_of_rot180' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:54:0: 'BrickFaultFree.baseF1_isTiling' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:55:0: 'BrickFaultFree.baseF1_faultFree' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:56:0: 'BrickFaultFree.baseF2_isTiling' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:57:0: 'BrickFaultFree.baseF2_faultFree' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:58:0: 'BrickFaultFree.hasFaultFreeTiling_one_two' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:59:0: 'BrickFaultFree.hasFaultFreeTiling_two' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:60:0: 'BrickFaultFree.grahamCondition_one_two_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:61:0: 'BrickFaultFree.one_one_counterexample' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:62:0: 'BrickFaultFree.not_hasFaultFreeTiling_two_three_twelve' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:63:0: 'BrickFaultFree.two_le_card_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:64:0: 'BrickFaultFree.hasFaultFreeTiling_iff_div_gcd' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:65:0: 'BrickFaultFree.hasFaultFreeTiling_scale_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:66:0: 'BrickFaultFree.hasFaultFreeTiling_self_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:67:0: 'BrickFaultFree.hasFaultFreeTiling_iff_general' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:68:0: 'BrickFaultFree.hasFaultFreeTiling_iff_all' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:69:0: 'BrickFaultFree.exists_nontrivial_faultFree_iff_all' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:70:0: 'BrickFaultFree.hasFaultFreeTiling_zero_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:71:0: 'BrickFaultFree.card_mul_area' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:72:0: 'BrickFaultFree.extend_b_full' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:73:0: 'BrickFaultFree.GrahamCondition.le' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:74:0: 'BrickFaultFree.one_one_has_fault' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:75:0: 'BrickFaultFree.lemma_4_1' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:76:0: 'BrickFaultFree.lemma_6_1' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:77:0: 'BrickFaultFree.proposition_6_4' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:78:0: 'BrickFaultFree.two_three_twelve_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:79:0: 'BrickFaultFree.hasFaultFreeTiling_two_three_18_11' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:80:0: 'BrickFaultFree.hasFaultFreeTiling_two_three_14_15' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:81:0: 'BrickFaultFree.exists_two_three_24_16' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:82:0: 'BrickFaultFree.exists_four_six_48_32' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:83:0: 'BrickFaultFree.not_isTiling_one_two_nine_nine' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:84:0: 'BrickFaultFree.one_two_six_six' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:85:0: 'BrickFaultFree.row_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:86:0: 'BrickFaultFree.single_of_one_key' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:87:0: 'BrickFaultFree.twoPosReps_width' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:88:0: 'BrickFaultFree.twoPosReps_height' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:89:0: 'BrickFaultFree.not_hasFaultFreeTiling_one_two_six_six' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:90:0: 'BrickFaultFree.suff_I' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:91:0: 'BrickFaultFree.suff_II' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:92:0: 'BrickFaultFree.sufficiency_of_lt' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:93:0: 'BrickFaultFree.GrahamCondition.not_single' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:94:0: 'BrickFaultFree.baseF1_right' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:95:0: 'BrickFaultFree.baseF1_bottom' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:96:0: 'BrickFaultFree.baseF2_right' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:97:0: 'BrickFaultFree.baseF2_bottom' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:98:0: 'BrickFaultFree.GrahamCondition.area' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:99:0: 'BrickFaultFree.exists_minimal' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:100:0: 'BrickFaultFree.minimal_area' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:101:0: 'BrickFaultFree.exists_minimal_transpose' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:102:0: 'BrickFaultFree.lemma_2_3' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:105:0: 'BrickFaultFree.proposition_6_3' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:106:0: 'BrickFaultFree.twoPosReps_iff_least' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:107:0: 'BrickFaultFree.two_three_24_16_calc' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:108:0: 'BrickFaultFree.grahamCondition_two_three_24_16' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:109:0: 'BrickFaultFree.hasFaultFreeTiling_two_three_24_13' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:110:0: 'BrickFaultFree.IsTiling.transpose' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:111:0: 'BrickFaultFree.FaultFree.transpose' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:112:0: 'BrickFaultFree.eq_one_of_coprime_of_eq' depends on axioms: [propext, Quot.sound]
+info: AxiomCheck.lean:113:0: 'BrickFaultFree.baseF1_rot180' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:114:0: 'BrickFaultFree.baseF2_rot180' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:115:0: 'BrickFaultFree.fig68_isTiling' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:116:0: 'BrickFaultFree.fig68_faultFree' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:117:0: 'BrickFaultFree.hasFaultFreeTiling_comm' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:118:0: 'BrickFaultFree.hasFaultFreeTiling_swap' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:119:0: 'BrickFaultFree.GrahamCondition.transpose' does not depend on any axioms
+info: AxiomCheck.lean:120:0: 'BrickFaultFree.GrahamCondition.swap' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:121:0: 'BrickFaultFree.no_common_multiple' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:122:0: 'BrickFaultFree.tiles_fill' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:123:0: 'BrickFaultFree.fill_crossesV' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:124:0: 'BrickFaultFree.fill_crossesH' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:127:0: 'BrickFaultFree.widen_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:128:0: 'BrickFaultFree.xi_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:129:0: 'BrickFaultFree.twoPosReps_iff_xi' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:130:0: 'BrickFaultFree.grahamTest_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:131:0: 'BrickFaultFree.build_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:132:0: 'BrickFaultFree.build_isSome_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:133:0: 'BrickFaultFree.fig65_rot180' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:134:0: 'BrickFaultFree.fig68_rot180' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:135:0: 'BrickFaultFree.fig66_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:136:0: 'BrickFaultFree.fig8_step3' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:137:0: 'BrickFaultFree.fig8_step4' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:138:0: 'BrickFaultFree.build_four_six_48_32' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:139:0: 'BrickFaultFree.robinsonFig1_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:140:0: 'BrickFaultFree.table8' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:141:0: 'BrickFaultFree.twoPosReps_of_two_mul_lt' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:142:0: 'BrickFaultFree.isGreatest_not_twoPosReps' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:143:0: 'BrickFaultFree.exists_isTiling_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:144:0: 'BrickFaultFree.exists_fault_of_two_le_card' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:145:0: 'BrickFaultFree.dvd_of_rect_partition' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:146:0: 'BrickFaultFree.robinson_lemma_2' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:147:0: 'BrickFaultFree.robinson_lemma_3' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:148:0: 'BrickFaultFree.dvd_of_robinson_lemma_3' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:149:0: 'BrickFaultFree.area_lt_scherer' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:150:0: 'BrickFaultFree.graham_original' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:151:0: 'BrickFaultFree.minimal_baseD' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:152:0: 'BrickFaultFree.minimal_baseF1' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:153:0: 'BrickFaultFree.minimal_two_three' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:154:0: 'BrickFaultFree.card_widen' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:155:0: 'BrickFaultFree.good_caseD' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:156:0: 'BrickFaultFree.good_caseE' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:157:0: 'BrickFaultFree.good_caseF' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:158:0: 'BrickFaultFree.good_caseTwo' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:159:0: 'BrickFaultFree.fig68_crossings' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:160:0: 'BrickFaultFree.fig3_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:161:0: 'BrickFaultFree.fig4_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:162:0: 'BrickFaultFree.fig8_step2' does not depend on any axioms
+info: AxiomCheck.lean:163:0: 'BrickFaultFree.table8_one_one' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:164:0: 'BrickFaultFree.minimal_board_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:165:0: 'BrickFaultFree.build_cost' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:166:0: 'BrickFaultFree.hasFaultFreeTiling_iff_of_two_mul_lt' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:169:0: 'BrickFaultFree.pillar_bottom' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:170:0: 'BrickFaultFree.pillar_bottom_new' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:171:0: 'BrickFaultFree.right_column_A' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:172:0: 'BrickFaultFree.pillar_rows' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:173:0: 'BrickFaultFree.pillar_upper' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:174:0: 'BrickFaultFree.other_case' depends on axioms: [propext, Classical.choice, Quot.sound]
+Build completed successfully (2239 jobs).

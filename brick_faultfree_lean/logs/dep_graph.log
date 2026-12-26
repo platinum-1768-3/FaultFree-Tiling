@@ -1,0 +1,54 @@
+thm:main hasFaultFreeTiling_iff <- N/necessity, S/sufficiency
+cor:nontrivial exists_nontrivial_faultFree_iff <- N/necessity, S/sufficiency, lem:bound/GrahamCondition.le
+thm:general hasFaultFreeTiling_iff_general <- prop:gcd/hasFaultFreeTiling_iff_div_gcd, thm:main/hasFaultFreeTiling_iff
+thm:general hasFaultFreeTiling_self_iff <- lem:one/hasFaultFreeTiling_one_one_iff, prop:gcd/hasFaultFreeTiling_iff_div_gcd
+thm:general hasFaultFreeTiling_iff_all <- thm:general/hasFaultFreeTiling_iff_general, thm:general/hasFaultFreeTiling_self_iff
+cor:minimal minimal_board_iff <- cor:minimal/minimal_area, cor:nontrivial/exists_nontrivial_faultFree_iff, lem:rep/twoPosReps_iff
+cor:minimal minimal_area <- cor:nontrivial/exists_nontrivial_faultFree_iff, lem:bound/GrahamCondition.le, lem:bound/mul_le_of_dvd_left, lem:bound/three_mul_le_of_dvd
+lem:rep twoPosReps_iff <- 
+lem:bound lemma_2_3 <- lem:bound/mul_le_of_dvd_left, lem:bound/three_mul_le_of_dvd, lem:rep/twoPosReps_iff
+lem:bound three_mul_le_of_dvd <- lem:rep/twoPosReps_iff
+lem:bound mul_le_of_dvd_left <- lem:rep/twoPosReps_iff
+lem:bound GrahamCondition.le <- lem:bound/lemma_2_3
+lem:one one_one_has_fault <- lem:one/hasFaultFreeTiling_one_one_iff
+lem:one hasFaultFreeTiling_one_one_iff <- 
+prop:G1 dvd_of_isTiling <- prop:G1/dvd_of_rect_partition
+prop:G1 dvd_of_rect_partition <- 
+lem:band exists_wide_band <- lem:band/single_of_one_key
+lem:band single_of_one_key <- 
+prop:G2 twoPosReps_width <- lem:band/exists_wide_band, lem:rep/twoPosReps_iff
+prop:G2 twoPosReps_height <- prop:G2/twoPosReps_width
+prop:G3 not_hasFaultFreeTiling_one_two_six_six <- 
+lem:Eb lemma_4_1 <- lem:Eb/extend_b_full
+lem:Eb extend_b_full <- lem:Eb/widen_spec
+lem:Eb surgery <- 
+lem:Eb widen_spec <- lem:Eb/surgery
+lem:Eb widenTimes_spec <- lem:Eb/widen_spec
+lem:D baseD_isTiling <- 
+lem:D baseD_faultFree <- 
+lem:D baseD_right_stack <- 
+prop:I suff_I <- lem:bound/three_mul_le_of_dvd, lem:rep/twoPosReps_iff, prop:I/hasFaultFreeTiling_caseI
+prop:I hasFaultFreeTiling_caseI <- lem:D/baseD_faultFree, lem:D/baseD_isTiling, lem:D/baseD_right_stack, lem:Eb/widenTimes_spec
+lem:E baseE_isTiling <- 
+lem:E baseE_faultFree <- 
+lem:E baseE_right_stack <- 
+prop:II suff_II <- lem:bound/lemma_2_3, prop:II/hasFaultFreeTiling_caseII
+prop:II hasFaultFreeTiling_caseII <- lem:E/baseE_faultFree, lem:E/baseE_isTiling, lem:E/baseE_right_stack, lem:Eb/widenTimes_spec
+lem:grow lemma_6_1 <- lem:Eb/widenTimes_spec
+lem:F baseF1_isTiling <- 
+lem:F baseF1_faultFree <- lem:F/baseF1_isTiling
+lem:F baseF1_right <- 
+lem:F baseF1_bottom <- 
+lem:F baseF2_isTiling <- 
+lem:F baseF2_faultFree <- lem:F/baseF2_isTiling
+lem:F baseF2_right <- 
+lem:F baseF2_bottom <- 
+prop:one proposition_6_3 <- S/sufficiency_of_lt
+prop:one hasFaultFreeTiling_one <- lem:F/baseF1_bottom, lem:F/baseF1_faultFree, lem:F/baseF1_isTiling, lem:F/baseF1_right, lem:F/baseF2_bottom, lem:F/baseF2_faultFree, lem:F/baseF2_isTiling, lem:F/baseF2_right, lem:grow/lemma_6_1
+prop:domino proposition_6_4 <- lem:rep/twoPosReps_iff, prop:domino/hasFaultFreeTiling_two
+prop:domino hasFaultFreeTiling_two <- lem:F/baseF1_bottom, lem:F/baseF1_faultFree, lem:F/baseF1_isTiling, lem:F/baseF1_right, lem:grow/lemma_6_1
+prop:gcd hasFaultFreeTiling_iff_div_gcd <- 
+N necessity <- prop:G1/dvd_of_rect_partition, prop:G2/twoPosReps_height, prop:G2/twoPosReps_width, prop:G3/not_hasFaultFreeTiling_one_two_six_six
+S sufficiency_of_lt <- lem:bound/lemma_2_3, lem:bound/three_mul_le_of_dvd, prop:I/suff_I, prop:II/suff_II, prop:domino/hasFaultFreeTiling_two, prop:one/hasFaultFreeTiling_one
+S sufficiency <- S/sufficiency_of_lt
+主張 21 個とまとめ 2 個、定理 53 個

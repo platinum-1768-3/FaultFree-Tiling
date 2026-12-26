@@ -1,0 +1,1456 @@
+% 英語版 (English translation)。faultfree_tiling_paper.tex が \begin{document} の直後に読み込む。
+% 単独では組版しない。本文は日本語版と一行ずつ対応しており、en_check.py がその対応を照合する。
+% 鍵 (\label, \bibitem) には en: を付けてある。図のうち日本語を含む三つは figs_en/ にある。
+\begingroup
+\makeatletter
+% --- 日本語版の設定のうち、\appendix が書き換えるものを控えておく ---
+\global\let\JAsaved@thesection\thesection
+\global\let\JAsaved@thesubsection\thesubsection
+\global\let\JAsaved@presectionname\presectionname
+\global\let\JAsaved@postsectionname\postsectionname
+\global\let\JAsaved@theHsection\theHsection
+\global\let\JAsaved@Hychapapp\Hy@chapapp
+% --- 英語版の名前 ---
+\theoremstyle{jp}
+\newtheorem{ENtheorem}[theorem]{Theorem}
+\newtheorem{ENlemma}[theorem]{Lemma}
+\newtheorem{ENproposition}[theorem]{Proposition}
+\newtheorem{ENcorollary}[theorem]{Corollary}
+\newtheorem{ENdefinition}[theorem]{Definition}
+\newtheorem{ENremark}[theorem]{Remark}
+\newtheorem{ENexample}[theorem]{Example}
+\renewcommand{\proofname}{\normalfont\bfseries Proof}
+\renewcommand{\figurename}{Figure~}
+\renewcommand{\tablename}{Table~}
+\renewcommand{\refname}{References}
+\renewcommand{\abstractname}{Abstract}
+\renewcommand{\appendixname}{Appendix~}
+\renewcommand{\gist}[2][12]{\par\Needspace*{#1\baselineskip}\smallskip\noindent\textbf{Outline.} #2\par\nobreak\vspace{-1mm}}
+% --- リンクの名前と目次を、日本語版と分ける ---
+\def\theHsection{en.\arabic{section}}
+\def\theHsubsection{\theHsection.\arabic{subsection}}
+\def\theHtheorem{\theHsection.\arabic{theorem}}
+\def\theHfigure{en.\arabic{figure}}
+\def\theHtable{en.\arabic{table}}
+\def\theHequation{en.\arabic{equation}}
+\let\ENorig@appendix\appendix
+\def\appendix{\ENorig@appendix\gdef\theHsection{en.\Hy@AlphNoErr{section}}}
+\let\ENorig@addcontentsline\addcontentsline
+\def\EN@toc{toc}
+\def\addcontentsline#1#2#3{\def\EN@tmp{#1}\ifx\EN@tmp\EN@toc\ENorig@addcontentsline{entoc}{#2}{#3}\else\ENorig@addcontentsline{#1}{#2}{#3}\fi}
+% しおりの見出しは、しおりの種類を切り替える前に置く (あとに置くと捨てられる)
+\pdfbookmark[0]{English translation}{en.top}
+\def\Hy@bookmarkstype{entoc}
+\makeatother
+\thispagestyle{plain}
+\begin{center}
+{\LARGE\bfseries Fault-Free Tilings of Rectangles\\[3pt] by Rectangular Bricks\par}
+\vspace{6pt}
+{\large\bfseries A Self-Contained Proof of Graham's Theorem\\ and Its Formalization in Lean~4\par}
+\vspace{14pt}
+{\large platinum-1768-3\par}
+\vspace{6pt}
+{\large December 26, 2026\par}
+\vspace{8pt}
+{\small English translation of the Japanese original, which begins on page~\pageref{ja:start}.\par}
+\end{center}
+
+\begin{abstract}
+%%EN-ABSTRACT-BEGIN
+\noindent
+When an $m\times n$ board is tiled by $a\times b$ bricks (rotations by 90 degrees are allowed), in which cases can this be done so that there is not a single ``fault'', that is, a straight line that runs from one edge of the board to the opposite edge without crossing any brick?
+For the case in which $a,b$ are coprime and $a\ne b$, the answer is known as a theorem of R.~L.~Graham (1981). Apart from a board that is a single brick, there are three conditions. (1) Each of $a$ and $b$ divides at least one of $m$ and $n$. (2) Each of $ax+by=m$ and $ax+by=n$ has at least two solutions in positive integers. (3) The case is not that of tiling the $6\times6$ board by $1\times2$ bricks. The original paper leaves the proof of the general case to the reader.
+
+In this paper we write out a self-contained proof of this theorem and prove the theorem formally in the proof assistant Lean~4.
+Necessity is shown by a weighting of the cells, a comparison of the widths of the bricks touching the top edge, and the parity of the number of bricks crossing a line; sufficiency is shown by a construction that enlarges explicitly written base tilings (it also serves as a procedure that constructs a tiling).
+Furthermore, we give a criterion for all positive integers $a,b$, and, in the case in which $a,b$ are coprime and $a\ne b$, we determine the boards of minimum area among those that have a fault-free tiling with at least two bricks. These results and the correctness of the procedure were also formalized.
+The theorem and the minimum area are known results, and this paper does not claim novelty. The construction of the proofs (part of which follows known arguments), the Lean code and the text were produced by an AI assistant, and have not undergone peer review by humans. The Lean sources and the records of the checks are available on GitHub.
+
+%%EN-ABSTRACT-END
+\medskip\noindent
+\textbf{Keywords:} fault-free tiling, tiling of rectangles, Graham's theorem, formal proof, Lean~4.\quad
+\textbf{MSC 2020:} 05B45, 52C20, 68V20.
+\end{abstract}
+
+{\small\linespread{0.83}\selectfont\setcounter{tocdepth}{2}\makeatletter
+% 「Appendix A」は番号の箱より広いので、広いときは自然な幅で置く
+\def\numberline#1{\setbox\z@\hbox{#1\hskip.8em}\ifdim\wd\z@>\@lnumwidth\box\z@\else\hb@xt@\@lnumwidth{#1\hfil}\fi\hspace{0pt}}%
+% 番号の箱の幅は、日本語版の目次と同じにする (\tableofcontents を通らないので、ここで決める)
+\jsc@tocl@width=2\zw
+\section*{Contents}\@starttoc{entoc}\makeatother}
+
+%%EN-BODY-BEGIN
+\section{Introduction}\label{en:sec:intro}
+
+\subsection{The problem and the main results}
+
+If a $6\times 6$ board is tiled with $18$ bricks of size $1\times 2$, there always remains, somewhere, a vertical or horizontal straight line along which the board can be cut into two parts (Figure~\ref{en:fig:domino} (c) is one example). On the other hand, a $6\times 5$ board and a $6\times 8$ board admit tilings with no such line at all (Figure~\ref{en:fig:domino} (a), (b)). The size of a board is always written in the order height, width. In this paper we determine, for $a\times b$ bricks, for all positive integers $a,b$, the boards that have such a \textbf{fault-free tiling}. The central case is the one in which $a,b$ are coprime and $a\neq b$, and this is Graham's theorem (Theorem~\ref{en:thm:main}).
+
+\begin{figure}[htbp]
+\centering
+\begin{tabular}{@{}c@{\hspace{9mm}}c@{\hspace{9mm}}c@{}}
+\input{figs/d65.tex} & \input{figs/d68.tex} & \input{figs/d66.tex}\\[3pt]
+{\small (a) $6\times 5$} & {\small (b) $6\times 8$} & {\small (c) $6\times 6$}
+\end{tabular}
+\caption{Tilings by $1\times 2$ bricks. (a) and (b) have no fault, and both are unchanged when rotated by 180 degrees. (c) has a fault at the position of the red dashed line (this is its only fault). Blue bricks are placed vertically and orange bricks are placed horizontally. (a) and (b) are used as the starting points in the proof of Proposition~\ref{en:prop:domino}.}
+\label{en:fig:domino}
+\end{figure}
+
+For positive integers $a,b,m,n$, we consider the following three conditions.
+\begin{enumerate}[label=(G\arabic*)]
+\item $a$ divides at least one of $m$ and $n$, and $b$ also divides at least one of $m$ and $n$.
+\item Each of the equations $ax+by=m$ and $ax+by=n$ has at least two solutions $(x,y)$ in positive integers.
+\item If $\{a,b\}=\{1,2\}$, then $(m,n)\neq(6,6)$.
+\end{enumerate}
+
+\Needspace*{10\baselineskip}
+\begin{ENtheorem}[Main theorem; Graham~{\cite[p.~125]{en:Graham}}]\label{en:thm:main}
+Let $a,b$ be coprime positive integers with $a\neq b$, and let $m,n$ be positive integers. Then a fault-free tiling of the $m\times n$ board by $a\times b$ bricks exists if and only if one of the following \textup{(i)}, \textup{(ii)} holds.
+\begin{enumerate}[label=\textup{(\roman*)}]
+\item The board has the size of a single brick; that is, $(m,n)=(a,b)$ or $(m,n)=(b,a)$.
+\item Conditions \Gone, \Gtwo, \Gthree{} all hold.
+\end{enumerate}
+\end{ENtheorem}
+
+\begin{ENcorollary}\label{en:cor:nontrivial}
+Under the same assumptions, a fault-free tiling that uses at least two bricks exists if and only if \Gone, \Gtwo, \Gthree{} all hold.
+\end{ENcorollary}
+
+\begin{ENexample}\label{en:ex:1212}
+With $2\times 3$ bricks, the $12\times 12$ board has no fault-free tiling. This is because the only solution of $2x+3y=12$ in positive integers is $(3,2)$, so that \Gtwo{} does not hold. In contrast, the $18\times 11$ and $14\times 15$ boards do have one (Figure~\ref{en:fig:D} (a), Figure~\ref{en:fig:E} (a)). The examples up to this point are those given by Graham~\cite[p.~126]{en:Graham} (the original paper writes $11\times18$). The next example is added in this paper. The $11\times11$ board satisfies \Gtwo{} because $11=2\cdot1+3\cdot3=2\cdot4+3\cdot1$, but it does not satisfy \Gone{} because neither $2$ nor $3$ divides $11$, and again it has no fault-free tiling. Thus neither of \Gone{} and \Gtwo{} follows from the other.
+\end{ENexample}
+
+Next, we drop the assumption that $a,b$ are coprime and $a\ne b$. For this purpose, we use the following condition in place of (G3).
+\begin{enumerate}[leftmargin=3.2em]
+\item[\textup{(G3$'$)}] If $b=2a$, then $(m,n)\ne(6a,6a)$, and if $a=2b$, then $(m,n)\neq(6b,6b)$.
+\end{enumerate}
+
+\Needspace*{8\baselineskip}
+\begin{ENtheorem}[Criterion for all positive integers $a,b$]\label{en:thm:general}
+Let $a,b,m,n$ be positive integers.
+\begin{enumerate}[label=\textup{(\arabic*)}]
+\item If $a\ne b$, a fault-free tiling of the $m\times n$ board by $a\times b$ bricks exists if and only if either the board has the size of a single brick, or \Gone, \Gtwo, \textup{(G3$'$)} all hold.
+\item If $a=b$, a fault-free tiling exists if and only if $m=n=a$, that is, if and only if the board is a single brick.
+\end{enumerate}
+\end{ENtheorem}
+
+\noindent
+Finally, we determine the boards of minimum area.
+
+\begin{ENcorollary}[The minimum area is due to Scherer~\cite{en:Scherer} and Robinson~{\cite[p.~372]{en:Robinson}}]\label{en:cor:minimal}
+Let $a,b$ be coprime positive integers with $a\ne b$. Among the boards that have a fault-free tiling using at least two $a\times b$ bricks, the only ones of minimum area are $3ab\times(ab+a+b)$ and its transpose (the board obtained by interchanging height and width). In particular, the minimum area is $3ab(ab+a+b)$.
+\end{ENcorollary}
+
+\subsection{Idea of the proof}\label{en:sec:plan}
+
+For \textbf{necessity} (Section~\ref{en:sec:nec}), we prove the conditions one at a time.
+\begin{itemize}
+\item \Gone{} follows from the fact that, if the cells are given weights $1$, $-1$, $0$ in a suitable way, the sum of the weights over each brick is $0$ (Proposition~\ref{en:prop:G1}).
+\item The idea for \Gtwo{} is as follows. Suppose that both vertically and horizontally placed bricks touch the top edge of the board, that the total widths they occupy are both at most $ab$, and that there is no horizontal fault. Then, even as we proceed to the rows below, each of these two parts continues to be filled only by bricks of the same orientation whose top edges are aligned. Hence the vertical line at the boundary between the two parts is a fault (Lemma~\ref{en:lem:band}). If only one orientation touches the top edge, there is also a fault unless the board is a single brick. Therefore, if the board is not a single brick and has no fault, then one of the two widths is greater than $ab$, and from this we obtain at least two solutions of $ax+by=n$ in positive integers (Proposition~\ref{en:prop:G2}). For $m$, we make the same argument with height and width interchanged.
+\item \Gthree{} is an exceptional condition that concerns only the $6\times6$ board with $1\times2$ bricks, and it is proved by comparing the number of lines with the number of bricks (Proposition~\ref{en:prop:G3}).
+\end{itemize}
+
+For \textbf{sufficiency} (Sections~\ref{en:sec:tools}--\ref{en:sec:one}), we write down explicitly the \textbf{base tilings}, which are fault-free tilings, and enlarge them. There is only one enlarging operation: it replaces a pillar at the right edge of the board (bricks of the same orientation stacked vertically in a single column to height $ab$) and increases the width by $b$ (Lemma~\ref{en:lem:Eb}). When $a\ge2$, the height of the base tiling is made equal to that of the target board, and the remainder of the width on division by $b$ is also made to agree, so that all that remains is to increase the width by $b$ at a time. When $a=1$, we interchange height and width and use the same operation in the vertical direction as well.
+
+The three conditions are used as follows. \Gone{} gives a division into cases according to which side is divisible by $a,b$. Combining this with \Gtwo{} determines lower bounds for $m$ and $n$ in each case (Lemma~\ref{en:lem:bound}), and shows that the target board is not smaller than the base tiling. What \Gthree{} excludes is only the $6\times6$ board, which cannot be reached from the base tilings when $a=1$, $b=2$. If we assume $a<b$ and interchange height and width when necessary, the base tiling used as the starting point is determined as in Table~\ref{en:tab:cases}. The proof of Theorem~\ref{en:thm:main} is put together in Section~\ref{en:sec:mainproof}; Theorem~\ref{en:thm:general} is derived in Section~\ref{en:sec:gcd} and Corollary~\ref{en:cor:minimal} in Section~\ref{en:sec:minimal}. Since the proof of sufficiency is also a procedure for constructing a tiling, in Section~\ref{en:sec:algo} we summarize it, with figures, as one continuous procedure.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Division into cases for sufficiency ($a<b$) and the base tiling used as the starting point. $q\ge3$, $s\ge0$, $1\le e<b$.}\label{en:tab:cases}
+\begin{tabular}{@{}lllll@{}}
+\toprule
+$a,b$ & divisible side & base tiling & size of the board & conclusion\\
+\midrule
+$a\ge2$ & $ab\mid m$ & $D$ (Figure~\ref{en:fig:D}) & $qab\times(ab+a+b+as)$ & Proposition~\ref{en:prop:I}\\
+$a\ge2$ & $a\mid m$, $b\mid n$ & $E$ (Figure~\ref{en:fig:E}) & $(2ab+a+as)\times(2ab+b)$ & Proposition~\ref{en:prop:II}\\
+$a=1$, $b\ge3$ & $b\mid m$ & $F_1$, $F_2$ (Figure~\ref{en:fig:F}) & $3b\times(2b+e)$, $3b\times3b$ & Proposition~\ref{en:prop:one}\\
+$a=1$, $b=2$ & $2\mid mn$ & $F_1$ ($e=1$), Figure~\ref{en:fig:domino} (b) & $6\times5$, $6\times8$ & Proposition~\ref{en:prop:domino}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The dependencies among the claims are shown in Figure~\ref{en:fig:dep}. The proofs of necessity and of sufficiency both use lemmas of Section~\ref{en:sec:prelim}, but neither uses the results of the other, so they may be read in either order. The assumptions of each section and the main notation are collected in the list at the end of Section~\ref{en:sec:prelim}.
+
+\begin{figure}[htbp]
+\centering
+\input{figs_en/dep.tex}
+\caption{Dependencies among the claims. An arrow $X\to Y$ means that the proof of $Y$ in this paper uses $X$. A thick arrow leaving a dashed frame means that all the propositions inside the frame are used. The boxes with a thick frame are the main results. The arrows leaving Lemmas~\ref{en:lem:rep} and~\ref{en:lem:bound} are drawn in gray because the lines are crowded there. Their meaning is the same as that of the other arrows. Examples and remarks, equations, and unnumbered properties (such as the properties of the transpose and of grids) are omitted.}
+\label{en:fig:dep}
+\end{figure}
+
+\subsection{Prior work and the position of this paper}\label{en:sec:source}
+
+Theorem~\ref{en:thm:main} is due to Graham~\cite{en:Graham}. However, the original paper explains the line of the proof in the case of $1\times2$ bricks, and leaves the proof of the general case to the reader, saying that it is not difficult (p.~125). For the case in which $a,b$ are coprime and $a,b\ge2$, Robinson~\cite{en:Robinson} gives all the boards that have a fault-free tiling and also states the minimum area (what we were able to consult is the first 2 pages; for the comparison, see Section~\ref{en:sec:robinson}). The minimum area in the case $a=1$ is, according to Robinson, due to Scherer~\cite{en:Scherer}. In addition, the necessity of \Gone{} is contained in Theorem~1 of de Bruijn's paper~\cite{en:deBruijn}, and the criterion for the $1\times2$ case is said to appear also in the second edition of Golomb's book~\cite{en:Golomb2} (according to a summary; see Section~\ref{en:sec:golomb}).
+
+Besides Robinson's paper, there is another precedent that treats the general $a\times b$ case. It is a project~\cite{en:TwsfHigh} that a Taiwanese junior high school student entered in a science fair in 2014 (hereafter called the Taiwanese project). This project discusses both necessity and sufficiency in the case of coprime $2\le a<b$, and also gives the smallest board (Section~\ref{en:sec:twsf}).
+
+Both Theorem~\ref{en:thm:main} and the minimum area in Corollary~\ref{en:cor:minimal} are known, and this paper claims no novelty either in the theorems or in the method of proof. What it provides are the following three things.
+\begin{itemize}
+\item A self-contained proof of Theorem~\ref{en:thm:main}, for both necessity and sufficiency.
+\item Proofs of the criterion for all positive integers $a,b$ (Theorem~\ref{en:thm:general}) and of the fact that the board of minimum area is unique up to transposition (Corollary~\ref{en:cor:minimal}). Given Theorem~\ref{en:thm:main}, both require only a short argument. We have not been able to confirm whether the form of the criterion using (G3$'$) appears in the prior literature. A precedent for the uniqueness of the smallest board is described in Section~\ref{en:sec:twsf}.
+\item A formal proof, in Lean~4 (Section~\ref{en:sec:lean}; for the scope and limits of the checks, see Section~\ref{en:sec:checks}), of the above results and of the procedure for constructing a tiling (Section~\ref{en:sec:algo}).
+\end{itemize}
+
+No precedent for a formalization of Theorem~\ref{en:thm:main} was found within the range of a web search, made in December 2026, that combined the words fault-free, tiling, Graham with words such as Lean, Isabelle, Coq. No exhaustive survey was made.
+
+A detailed comparison with prior work and an introduction to related research are collected in Section~\ref{en:sec:compare}. The scope and limits of what was verified in this paper and the history of its preparation are recorded in the Notes, and how far each reference was checked is recorded in the corresponding entry of the References.
+
+\section{Definitions and preliminaries}\label{en:sec:prelim}
+
+In what follows, $a,b,m,n$ are positive integers. The $m\times n$ \textbf{board} is the set of all cells $(i,j)$ ($0\le i<m$, $0\le j<n$). We call $i$ the row and $j$ the column; rows are counted from the top and columns from the left. A subrectangle of the board is written in the order height, width, like the size $m\times n$ of the board, using its range of rows and its range of columns: $\ro{y}{y'}\times\ro{x}{x'}$. This is the set of all cells $(i,j)$ satisfying $y\le i<y'$, $x\le j<x'$.
+
+There are two ways to place an $a\times b$ brick.
+\begin{itemize}
+\item \textbf{Type $\A$}: width $a$ and height $b$.
+\item \textbf{Type $\B$}: width $b$ and height $a$.
+\end{itemize}
+\begin{center}
+\begin{tikzpicture}[x=.42cm,y=-.42cm,font=\small]
+\filldraw[brick,fill=colA] (0,0) rectangle (2,3); \node at (1,1.5) {$\A$}; \node[above] at (1,0) {$a$}; \node[left] at (0,1.5) {$b$};
+\filldraw[brick,fill=colB] (7,.5) rectangle (10,2.5); \node at (8.5,1.5) {$\B$}; \node[above] at (8.5,.5) {$b$}; \node[left] at (7,1.5) {$a$};
+\end{tikzpicture}
+\end{center}
+In Sections~\ref{en:sec:tools}--\ref{en:sec:one} we assume $a<b$, so a brick of type $\A$ is tall and a brick of type $\B$ is wide (these are what Section~\ref{en:sec:intro} and Figure~\ref{en:fig:domino} called placed vertically and placed horizontally). What coincides exactly with the $a\times b$ board is a single brick of type $\B$, not of type $\A$. When $a=b$, these two are the same placement. When a brick contains a cell of row $r$, we say that the brick \textbf{meets} row $r$.
+
+\begin{ENdefinition}\label{en:def:tiling}
+\begin{enumerate}[label=(\arabic*)]
+\item A finite set $T$ of bricks is a \textbf{tiling} of the $m\times n$ board if no brick extends beyond the board and every cell of the board is covered by exactly one brick.
+\item Let $0<k<n$. The line between column $k-1$ and column $k$ is called \textbf{vertical line $k$}. A brick covering $\ro{y}{y'}\times\ro{x}{x'}$ is said to \textbf{cross} vertical line $k$ if $x<k<x'$. \textbf{Horizontal line $k$} ($0<k<m$) and crossing it are defined in the same way.
+\item A vertical line or horizontal line that is crossed by no brick of a tiling $T$ is called a \textbf{fault} of $T$. A tiling that has no fault at all is called a \textbf{fault-free tiling}.
+\end{enumerate}
+\end{ENdefinition}
+
+The operation of interchanging rows and columns is called the \textbf{transpose}. When we transpose, a tiling of the $m\times n$ board becomes a tiling of the $n\times m$ board, and type $\A$ and type $\B$ are interchanged, as are vertical lines and horizontal lines. In particular, the property of having no fault is preserved by the transpose. Since the lengths $a,b$ do not change under the transpose, assumptions on $a,b$ such as $a<b$ can be used unchanged after transposing. Moreover, an $a\times b$ brick and a $b\times a$ brick are the same thing, and \Gone--\Gthree{} are unchanged both under interchanging $a,b$ and under interchanging $m,n$.
+
+\begin{ENlemma}[Graham~{\cite[pp.~125--126]{en:Graham}}]\label{en:lem:rep}
+When $a,b$ are coprime, $ax+by=n$ has at least two solutions in positive integers if and only if there exist positive integers $x,y$ such that $n=ab+ax+by$.
+\end{ENlemma}
+\begin{proof}
+If $n=ab+ax+by$ ($x,y\ge1$), then $(x+b,\,y)$ and $(x,\,y+a)$ are two distinct positive solutions.
+Conversely, let $(x_1,y_1)\ne(x_2,y_2)$ be positive solutions. If $x_1=x_2$ then $y_1=y_2$, so $x_1\neq x_2$, and we may assume $x_1>x_2$. We have $a(x_1-x_2)=b(y_2-y_1)$, and since $a,b$ are coprime, $b\mid x_1-x_2$; hence $x_1\ge x_2+b$. Then $n=ab+a(x_1-b)+by_1$, and $x_1-b\ge x_2\ge1$.
+\end{proof}
+
+Using Lemma~\ref{en:lem:rep}, we also obtain lower bounds on the size of the board, depending on which side is divisible.
+
+\begin{ENlemma}[Lower bounds on the size of the board]\label{en:lem:bound}
+Suppose that $a,b$ are coprime and that \Gtwo{} holds.
+\begin{enumerate}[label=\textup{(\arabic*)}]
+\item We have $m\ge ab+a+b$ and $n\ge ab+a+b$.
+\item If $ab\mid m$, then $m\ge3ab$.
+\item If $a\mid m$, then $m\ge2ab+a$, and if $b\mid n$, then $n\ge2ab+b$.
+\end{enumerate}
+\end{ENlemma}
+\begin{proof}
+By Lemma~\ref{en:lem:rep}, there are positive integers $x,y$ such that $m=ab+ax+by$. The same holds for $n$, so (1) holds.
+
+(2) Put $m=k\cdot ab$. Then $k\ge2$ because $m>ab$. If $k=2$, then $ax+by=ab$ gives $b\mid ax$, hence $b\mid x$, and so $ax\ge ab$. On the other hand, $by>0$, so $ax=ab-by<ab$, which is a contradiction. Therefore $k\ge3$.
+
+(3) From $a\mid m$ we get $a\mid by$, hence $a\mid y$, so $y\ge a$ and $m\ge ab+a+ab$. For $n$, it suffices to interchange the roles of $a$ and $b$.
+\end{proof}
+
+By Lemma~\ref{en:lem:bound}~(1), (i) and (ii) of Theorem~\ref{en:thm:main} cannot both hold. Indeed, if (i) holds, then $m,n\le\max(a,b)<ab+a+b$.
+
+\begin{ENlemma}[The case $1\times1$]\label{en:lem:one}
+A tiling that uses at least two $1\times1$ bricks always has a fault.
+\end{ENlemma}
+\begin{proof}
+If there are at least two bricks, then $mn\ge2$, so there is at least one line passing through the interior of the board. A $1\times1$ brick crosses no line, so that line is a fault.
+\end{proof}
+
+\begin{ENremark}\label{en:rem:one}
+In Theorem~\ref{en:thm:main} we excluded the case $a=b=1$. Graham~\cite[p.~124]{en:Graham} also excludes this case, on the grounds that the fault-free tilings are limited to the trivial one consisting of a single brick. If this case were not excluded, the statement of the theorem would not hold. For example, when $m=n=3$, \Gone{} and \Gthree{} clearly hold, and \Gtwo{} also holds because $x+y=3$ has the two positive solutions $(1,2),(2,1)$; but by Lemma~\ref{en:lem:one} there is no fault-free tiling. Note that if $a,b$ are coprime, then $a=b$ occurs only in the case $a=b=1$.
+\end{ENremark}
+
+\textbf{Testing \Gtwo{} by computation.}
+The condition of Lemma~\ref{en:lem:rep} can be tested by computation as follows (this test is used in Remark~\ref{en:rem:big} below, and in Step~2 of Section~\ref{en:sec:algo} and in Table~\ref{en:tab:algo}; it is not used in the proofs from Section~\ref{en:sec:nec} through Section~\ref{en:sec:main}). Let $a,b$ be coprime, and for an integer $l$, write $\xi(l)$ for the smallest positive integer $x$ satisfying $ax\equiv l\pmod b$. We have $1\le\xi(l)\le b$. If there are positive integers $x,y$ such that $l=ab+ax+by$, then $ax\equiv l\pmod b$. Since $a,b$ are coprime, the $x$ satisfying this congruence is uniquely determined modulo $b$. Hence, using a nonnegative integer $k$, we can write $x=\xi(l)+bk$. Then $l-ab-a\,\xi(l)=b(y+ak)>0$. Conversely, $l-ab-a\,\xi(l)$ is a multiple of $b$, so if it is positive, then $x=\xi(l)$, $y=(l-ab-a\,\xi(l))/b$ are positive integers satisfying $l=ab+ax+by$. Therefore, by Lemma~\ref{en:lem:rep}, a necessary and sufficient condition for $ax+by=l$ to have at least two solutions in positive integers is that
+\begin{equation}\label{en:eq:test}
+l-ab-a\,\xi(l)>0
+\end{equation}
+holds.
+
+\begin{ENremark}[Boards with both sides greater than $2ab$]\label{en:rem:big}
+This remark states something that follows immediately from the test~\eqref{en:eq:test}, and it is not used in the later proofs. Let $a,b$ be coprime. If $m$ and $n$ are both greater than $2ab$, then \Gtwo{} always holds. Indeed, since $\xi(n)\le b$, if $n>2ab$ then $n-ab-a\,\xi(n)\ge n-2ab>0$, so inequality~\eqref{en:eq:test} holds (the same is true for $m$). Therefore, if $a\ne b$, then for such boards the criterion of Theorem~\ref{en:thm:main} is decided by \Gone{} and \Gthree{} alone. On the other hand, when $n=2ab$, we have $\xi(2ab)=b$, so inequality~\eqref{en:eq:test} does not hold. That is, the largest length that does not have at least two solutions in positive integers is exactly $2ab$ (the relation to known facts about the number of solutions is discussed in Section~\ref{en:sec:known}).
+\end{ENremark}
+
+\Needspace*{8\baselineskip}
+\phantomsection\addcontentsline{toc}{subsection}{\protect\numberline{}List of assumptions and notation}
+\subsection*{List of assumptions and notation}
+
+$m,n$ are always positive integers. The assumptions on $a,b$ differ from section to section, so we summarize them below. They are also stated at the beginning of each section.
+\begin{center}\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Section & Assumptions on $a,b$\\
+\midrule
+Section~\ref{en:sec:prelim} & Positive integers. Coprimality is assumed lemma by lemma\\
+Section~\ref{en:sec:nec} & Coprime and $a\ne b$\\
+Section~\ref{en:sec:tools} & Coprime and $a<b$\\
+Section~\ref{en:sec:two} & Coprime and $2\le a<b$\\
+Section~\ref{en:sec:one} & $a=1$, $b\ge2$\\
+Sections~\ref{en:sec:mainproof} and~\ref{en:sec:minimal} & Coprime and $a\ne b$ ($a<b$ is not assumed)\\
+Sections~\ref{en:sec:gcd} and~\ref{en:sec:algo} & Positive integers (treated by reducing to the coprime case)\\
+\bottomrule
+\end{tabular}
+\end{center}
+\Needspace*{14\baselineskip}
+\noindent
+The main symbols and terms are as follows.
+\begin{center}\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.21\textwidth}>{\raggedright\arraybackslash}p{0.52\textwidth}>{\raggedright\arraybackslash}p{0.21\textwidth}@{}}
+\toprule
+Symbol or term & Meaning & Where defined\\
+\midrule
+\Gone--\Gthree, (G3$'$) & Conditions of the criterion & Section~\ref{en:sec:intro}\\
+$m\times n$ board & The set of all cells, with height $m$ and width $n$. Cell $(i,j)$ is in row $i$ and column $j$ & Section~\ref{en:sec:prelim}\\
+Type $\A$, type $\B$ & The ways to place a brick. If $a<b$, tall and wide & Section~\ref{en:sec:prelim}\\
+$\ro{y}{y'}\times\ro{x}{x'}$ & The rectangle of rows $y,\dots,y'-1$ and columns $x,\dots,x'-1$ & Section~\ref{en:sec:prelim}\\
+Vertical line $k$, horizontal line $k$ & The line between column $k-1$ and column $k$; the line between row $k-1$ and row $k$ & Section~\ref{en:sec:prelim}\\
+Fault & A vertical line or horizontal line that is crossed by no brick & Section~\ref{en:sec:prelim}\\
+Meets, crosses & A brick contains a cell of the row; it extends to both sides of the line & Section~\ref{en:sec:prelim}\\
+Transpose & The operation of interchanging rows and columns & Section~\ref{en:sec:prelim}\\
+$T$ & A tiling ($T'$ is another tiling constructed from $T$ in the passage where it appears) & Section~\ref{en:sec:prelim}\\
+$\xi(l)$ & The smallest positive integer $x$ satisfying $ax\equiv l\pmod b$ & Section~\ref{en:sec:prelim}\\
+$x_r$, $y_r$ & The numbers of bricks of type $\A$ and of type $\B$, respectively, that meet row $r$ & Section~\ref{en:sec:nec}\\
+Kind & The pair consisting of the type of a brick and the row of its top edge & Section~\ref{en:sec:nec}\\
+$c$ & $ab$ & Section~\ref{en:sec:tools}\\
+Grid, seam & Bricks of the same type arranged in alignment; the boundary lines inside it & Section~\ref{en:sec:tools}\\
+Pillar & A single stack of height $c$ made by piling up vertically $a$ bricks of type $\A$, or $b$ bricks of type $\B$ & Section~\ref{en:sec:tools}\\
+$r$, $t$ & The row of the top edge of the pillar to be removed; the number of times pillars are replaced & Sections~\ref{en:sec:tools} and~\ref{en:sec:two}\\
+$D$, $E$, $F_1$, $F_2$ & Base tilings (fault-free tilings used as starting points) & Sections~\ref{en:sec:two} and~\ref{en:sec:one}\\
+$q$, $s$ & Integers that determine the board of a base tiling ($q\ge3$ is for $D$ only, $s\ge0$; Table~\ref{en:tab:cases}) & Section~\ref{en:sec:two}\\
+$e$ & The remainder in the width $2b+e$ of the base tiling $F_1$ ($1\le e<b$) & Section~\ref{en:sec:one}\\
+$d$ & The greatest common divisor of $a,b$ (in the other sections, an integer defined locally) & Sections~\ref{en:sec:gcd} and~\ref{en:sec:algo}\\
+Number of placements & The number of bricks of the base tiling plus the number of bricks newly placed by the pillar replacements & Section~\ref{en:sec:algo}\\
+\bottomrule
+\end{tabular}
+\end{center}
+In Section~\ref{en:sec:prelim} and Section~\ref{en:sec:nec}, $r$ denotes a row index. In the proofs of Lemma~\ref{en:lem:band} and Proposition~\ref{en:prop:G3}, $q$ denotes a number of bricks defined locally, and in the proof of Proposition~\ref{en:prop:one} it denotes the integer such that $m=bq$. In the same proof, $e$ is also allowed to satisfy $e=b$, and in that case the base tiling $F_2$ is used. The letters $x,y$ are used for three things: the column and row indices of rectangles, the solutions of the equation $ax+by=n$, and the numbers of bricks $x_r,y_r$. Two different counts occur: the number $t$ of times pillars are replaced, and the number of placements defined in Section~\ref{en:sec:algo} (which is $1$ for a board that is a single brick).
+
+What we call a board is usually called a ``rectangle'' in the literature; a brick is also called a ``tile'', and a fault a ``fault line''. Grid, seam, pillar and base tiling are terms used only in this paper.
+
+\section{Necessity}\label{en:sec:nec}
+
+In this section, let $a,b$ be coprime with $a\neq b$, and let $T$ be a tiling of the $m\times n$ board.
+
+\subsection{Condition (G1)}
+
+\begin{ENproposition}[de Bruijn~{\cite[Theorem~1]{en:deBruijn}}]\label{en:prop:G1}
+Let $a,b$ be coprime with $a\neq b$. If there exists a tiling (faults allowed) of the $m\times n$ board, then \Gone{} holds.
+\end{ENproposition}
+\begin{proof}
+We prove the statement for $b$. It is clear if $b=1$, so let $b\ge2$. Define the weight $w(i)$ of an integer $i$ to be $1$ if the remainder of $i$ on division by $b$ is $0$, to be $-1$ if it is $b-1$, and to be $0$ otherwise, and give the cell $(i,j)$ the weight $w(i)w(j)$. The sum of the weights of the cells contained in a rectangle is the product of the sum of the weights of its row indices and the sum of the weights of its column indices. The sum of the weights of $b$ consecutive integers is $0$, and every brick has height or width equal to $b$, so the sum of the weights of the cells covered by a single brick is $0$. Hence the sum of the weights over the whole board is also $0$.
+
+On the other hand, $w(0)+w(1)+\dots+w(m-1)$ is $0$ if $b\mid m$, and $1$ if $b\nmid m$. Indeed, when $b\nmid m$, among the row indices of the last, incomplete run there is one with remainder $0$ and none with remainder $b-1$. The same holds for the columns. Hence, if $b\nmid m$ and $b\nmid n$, the sum of the weights over the whole board is $1\cdot1=1$, which is a contradiction. For $a$, it suffices to replace $b$ by $a$ in the argument above.
+\end{proof}
+
+This proof does not use the fact that $a,b$ are coprime. All that was used is that every brick has one side equal to $b$. If the sum of the weights of $b$ consecutive integers is $0$, then it is also $0$ for consecutive integers whose number is a multiple of $b$. So it suffices that at least one side is a multiple of $b$. Therefore, the same proof also shows the following. ``Let $d$ be a positive integer. If the $m\times n$ board can be divided into rectangles (their sizes may vary) each of which has at least one side that is a multiple of $d$, then $d\mid m$ or $d\mid n$.'' Earlier instances of the proof by the same weights, and the relation to de Bruijn's theorem, are discussed in Section~\ref{en:sec:known}.
+
+\subsection{Condition (G2)}
+
+Let $x_r$ and $y_r$ be the numbers of bricks of type $\A$ and of type $\B$, respectively, that meet row $r$. Counting the $n$ cells of row $r$ gives
+\begin{equation}\label{en:eq:row}
+ax_r+by_r=n\qquad(0\le r<m).
+\end{equation}
+
+The \textbf{kind} of a brick is the pair consisting of its type ($\A$ or $\B$) and the row of its top edge. Bricks of the same kind occupy the same range of rows.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=.5cm,y=-.5cm,font=\small]
+\begin{scope}
+\clip (-.05,-.05) rectangle (12.05,7);
+\foreach \x in {0,2,4} \filldraw[brick,fill=colA] (\x,0) rectangle +(2,3);
+\foreach \x in {0,3} \filldraw[brick,fill=colB] (\x,3) rectangle +(3,2);
+\foreach \x in {0,2,4} \filldraw[brick,fill=colA] (\x,5) rectangle +(2,3);
+\foreach \x in {6,9} \foreach \y in {0,2} \filldraw[brick,fill=colB] (\x,\y) rectangle +(3,2);
+\foreach \x in {6,8,10} \filldraw[brick,fill=colA] (\x,4) rectangle +(2,3);
+\end{scope}
+\draw[line width=.9pt] (0,7)--(0,0)--(12,0)--(12,7);
+\draw[dashed,line width=1.2pt,red!80!black] (6,-.5)--(6,7.6);
+\draw[decorate,decoration={brace,amplitude=4pt}] (0,-.25)--(5.85,-.25) node[midway,above=4pt] {\footnotesize $C_{\A}$ (width $ax_0\le ab$)};
+\draw[decorate,decoration={brace,amplitude=4pt}] (6.15,-.25)--(12,-.25) node[midway,above=4pt] {\footnotesize $C_{\B}$ (width $by_0\le ab$)};
+\end{tikzpicture}
+\caption{Illustration of part (2) of the proof of Lemma~\ref{en:lem:band} (the upper part of the board in the case $a=2$, $b=3$, $x_0=3$, $y_0=2$). $C_{\A}$ is the set of all columns covered by bricks of type $\A$ in row $0$, and $C_{\B}$ is the set of all columns covered by bricks of type $\B$ in row $0$. The left half and the right half are each filled, in every row, by bricks of only one kind. Each time one kind ends, it is replaced by the next kind, which fills exactly that width. Since the width is at most $ab$, it cannot be filled by mixing the two types, and the vertical line at the boundary (the red dashed line) remains to the end. In the figure $C_{\A}$ and $C_{\B}$ are separated into left and right, but in general they may be intermingled. In that case, the vertical lines at the places where a column of $C_{\A}$ and a column of $C_{\B}$ are adjacent remain.}
+\label{en:fig:band}
+\end{figure}
+
+\begin{ENlemma}[By the same idea as Robinson~{\cite[Lemma~1]{en:Robinson}}]\label{en:lem:band}
+Let $a,b$ be coprime with $a\neq b$, and let $T$ be a tiling of the $m\times n$ board. If $T$ has no fault and the board does not have the size of a single brick, then the numbers of bricks that meet row $0$ satisfy $x_0,y_0\ge1$, and moreover $x_0>b$ or $y_0>a$.
+\end{ENlemma}
+\begin{proof}
+\textbf{(1) We have $x_0,y_0\ge1$.} Suppose that only one type meets row $0$. Let $h$ be its height. Then these bricks cover all the cells of the range of rows $\ro{0}{h}$, and all of them end at row $h-1$. If $h<m$, then a brick crossing horizontal line $h$ contains a cell of row $h-1$, so it must be one of these bricks, but none of them crosses horizontal line $h$. Hence horizontal line $h$ is a fault, which is a contradiction. If $h=m$, then $T$ consists of bricks of the same type arranged side by side in a single horizontal strip. If there are at least two, the vertical line between two adjacent bricks is a fault, so there is only one brick. This contradicts the assumption.
+
+\smallskip\noindent
+\textbf{(2) We have $x_0>b$ or $y_0>a$.} Assume that $x_0\le b$ and $y_0\le a$; we derive a contradiction. Let $C_{\A}$ and $C_{\B}$ be the sets of all columns covered in row $0$ by bricks of type $\A$ and of type $\B$, respectively. Together the two make up the set of all columns of the board, and they have no column in common. The numbers of columns are $|C_{\A}|=ax_0\le ab$, $|C_{\B}|=by_0\le ab$. We prove the following claim by induction on $r$ (Figure~\ref{en:fig:band}).
+\begin{quote}
+$(*)$ The bricks that cover the columns of $C_{\A}$ in row $r$ are all of the same kind. The bricks that cover the columns of $C_{\B}$ are also all of the same kind. And these two kinds are different.
+\end{quote}
+For $r=0$ this is clear. Suppose that $(*)$ holds for row $r$ and that $r+1<m$. Bricks of the same kind end at the same row. Since horizontal line $r+1$ is not a fault, at least one of the two kinds continues into row $r+1$. If both continue, then $(*)$ holds for row $r+1$ as well.
+
+Suppose that only one of them continues, and let $W$ be the set of all columns of the one that has ended ($W$ is $C_{\A}$ or $C_{\B}$). The columns outside $W$ are covered in row $r+1$ as well by the bricks of the kind that continues. Hence the bricks that cover the columns of $W$ in row $r+1$ cover only columns of $W$, and the top edge of each of them is row $r+1$. Let $p$ of them be of type $\A$ and $q$ of them of type $\B$; then $|W|=ap+bq$. If $W=C_{\A}$, then $a\mid|W|$ gives $a\mid bq$, and hence $a\mid q$. If $q\ge1$, then $bq\ge ab\ge|W|$, so $p=0$. If $W=C_{\B}$, then in the same way from $b\mid|W|$, if $p\ge1$ then $q=0$. In either case, the bricks that cover the columns of $W$ are all of the same kind. This kind differs from the kind that continues, because the rows of their top edges differ. Hence $(*)$ holds for row $r+1$ as well.
+
+By $(*)$, no brick covers both a column of $C_{\A}$ and a column of $C_{\B}$. By (1), neither $C_{\A}$ nor $C_{\B}$ is empty, so there are two adjacent columns such that one belongs to $C_{\A}$ and the other to $C_{\B}$. No brick crosses the vertical line between them, so this vertical line is a fault, which is a contradiction.
+\end{proof}
+
+\begin{ENproposition}\label{en:prop:G2}
+Let $a,b$ be coprime with $a\neq b$, and let $T$ be a tiling of the $m\times n$ board. If $T$ has no fault and the board does not have the size of a single brick, then \Gtwo{} holds.
+\end{ENproposition}
+\begin{proof}
+By equation~\eqref{en:eq:row}, we have $n=ax_0+by_0$. By Lemma~\ref{en:lem:band}, we have $x_0>b$ or $y_0>a$. In the former case
+\[
+n=ab+a(x_0-b)+by_0\qquad(x_0-b\ge1,\ y_0\ge1)
+\]
+and in the latter case $n=ab+ax_0+b(y_0-a)$ ($x_0\ge1$, $y_0-a\ge1$). Hence, by Lemma~\ref{en:lem:rep}, $ax+by=n$ has at least two solutions in positive integers. Transposing $T$ and applying the same argument, we obtain the statement for $m$ as well.
+\end{proof}
+
+\subsection{Condition (G3)}
+
+\begin{ENproposition}[Golomb, Jewett; {\cite[p.~123]{en:Graham}}, {\cite[Chapter~2]{en:Golomb2}}]\label{en:prop:G3}
+A tiling of the $6\times6$ board by $1\times2$ bricks always has a fault.
+\end{ENproposition}
+\begin{proof}
+Suppose that there were a fault-free tiling. Let $0<k<6$, and suppose that $p$ bricks cross vertical line $k$. There are $6k$ cells on the left side of vertical line $k$. Suppose that $q$ bricks lie entirely within the left side. Each of these occupies two cells on the left side, and each brick crossing vertical line $k$ occupies one cell there, so $6k=2q+p$. Hence $p=2(3k-q)$ is even. If $p=0$, then vertical line $k$ is a fault, so $p\ge1$. Since $p$ is even, it is not $1$, and we obtain $p\ge2$. The same holds for horizontal lines. There are $10$ vertical lines and horizontal lines in total passing through the interior of the board, and each of them is crossed by at least two bricks. A single brick crosses exactly one line, so bricks crossing different lines are different. Hence at least $2\times10=20$ bricks are needed. However, there are only $36/2=18$ bricks. This is a contradiction.
+\end{proof}
+
+By Propositions~\ref{en:prop:G1}, \ref{en:prop:G2} and~\ref{en:prop:G3}, if a fault-free tiling exists and the board does not have the size of a single brick, then \Gone, \Gtwo{} and \Gthree{} hold. This proves the necessity in Theorem~\ref{en:thm:main}.
+
+\section{Tools for sufficiency}\label{en:sec:tools}
+
+From this section through Section~\ref{en:sec:one}, we assume $a<b$ and that $a,b$ are coprime. Put $c=ab$. An integer divisible by both of $a,b$ is a multiple of $ab$, so the following holds. We use it repeatedly.
+\begin{equation}\label{en:eq:nocommon}
+\text{If $0<d<c$, then $a\nmid d$ or $b\nmid d$.}
+\end{equation}
+Moreover, since $a<b$, we have $b\nmid a$. If $a\ge2$, then $a\nmid b$, because $a,b$ are coprime.
+
+\subsection{Grids}
+
+A rectangle filled only with bricks of one and the same type, aligned vertically and horizontally, is called a \textbf{grid} of type $\A$ or of type $\B$. The rectangle $\ro{y}{y'}\times\ro{x}{x'}$ can be filled with a grid of type $\A$ if $a\mid x'-x$ and $b\mid y'-y$, and with a grid of type $\B$ if $b\mid x'-x$ and $a\mid y'-y$. When some brick of a grid crosses a line, we say that the \textbf{grid crosses the line}. When a rectangle has been filled with a grid, we also say that the rectangle crosses the line. A line that passes between adjacent bricks within a grid is called a \textbf{seam} of the grid. A seam concerns a single grid only; if a brick elsewhere crosses the same line, the line is not a fault of the board. Among the lines that pass through the interior of a nonempty rectangle, those that are not seams are crossed by the grid. That is, the following holds.
+\begin{itemize}
+\item A grid of type $\A$ crosses the vertical lines $k$ ($x<k<x'$, $a\nmid k-x$) and the horizontal lines $k$ ($y<k<y'$, $b\nmid k-y$).
+\item A grid of type $\B$ crosses the vertical lines $k$ ($x<k<x'$, $b\nmid k-x$) and the horizontal lines $k$ ($y<k<y'$, $a\nmid k-y$).
+\end{itemize}
+A \textbf{pillar} of height $c$ is a stack of $a$ bricks of type $\A$, or of $b$ bricks of type $\B$, placed one directly above another.
+
+\subsection{Replacing the pillar at the right edge}
+
+We prepare an operation that replaces a pillar at the right edge of a fault-free tiling and enlarges the width of the board by $b$ (Figure~\ref{en:fig:surgery}).
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=.36cm,y=-.36cm,font=\footnotesize]
+% E_b
+\begin{scope}
+\fill[black!7] (0,0) rectangle (5,12); \filldraw[brick,fill=colA] (3,4) rectangle (5,10);
+\foreach \y in {7} \draw[brick] (3,\y)--(5,\y);
+\draw[line width=.9pt] (0,0) rectangle (5,12);
+\node at (1.5,2) {$T$}; \node[lab] at (4,7) {$U$}; \node[below] at (4,12) {$a$};
+\foreach \y/\t in {4/r,10/r+c} \draw[line width=.3pt,densely dotted] (3,\y)--(0,\y) node[left] {$\t$};
+\draw[-{Latex}] (5.9,6)--(7.5,6);
+\draw[line width=.3pt] (3,0)--(3,-.5) node[above,inner sep=1pt] {\scriptsize $n{-}a$};\draw[line width=.3pt] (5,0)--(5,-.5) node[above,inner sep=1pt] {\scriptsize $n$};
+\end{scope}
+\begin{scope}[xshift=3.05cm]
+\fill[black!7] (0,0) rectangle (5,12);
+\filldraw[brick,fill=colB] (3,4) rectangle (6,10); \foreach \y in {6,8} \draw[brick] (3,\y)--(6,\y);
+\filldraw[brick,fill=colA] (6,4) rectangle (8,10); \draw[brick] (6,7)--(8,7);
+\filldraw[brick,fill=colB] (5,0) rectangle (8,4); \draw[brick] (5,2)--(8,2);
+\filldraw[brick,fill=colB] (5,10) rectangle (8,12);
+\draw[line width=.9pt] (0,0) rectangle (8,12);
+\node at (1.5,6) {$T\!\setminus\! U$}; \node[below] at (4.5,12) {$b$}; \node[below] at (7,12) {$a$};
+\draw[line width=.3pt] (3,12)--(3,12.6) (6,12)--(6,12.6) (8,12)--(8,12.6);
+\draw[line width=.3pt] (3,0)--(3,-.5) node[above,inner sep=1pt] {\scriptsize $n{-}a$};\draw[line width=.3pt] (6,0)--(6,-1.7) node[above,inner sep=1pt] {\scriptsize $n{-}a{+}b$};
+\draw[dashed,line width=.8pt] (6,0)--(6,12);
+\draw[line width=.3pt] (5,0)--(5,-.5) node[above,inner sep=1pt] {\scriptsize $n$};\draw[line width=.3pt] (8,0)--(8,-.5) node[above,inner sep=1pt] {\scriptsize $n{+}b$};
+\end{scope}
+\end{tikzpicture}
+\caption{Replacing the pillar at the right edge (Lemma~\ref{en:lem:Eb}; the case $a=2$, $b=3$). Blue is type $\A$ and orange is type $\B$. $U$ is the pillar to be removed, and the gray part is not changed. The black dashed line is the vertical line $n-a+b$; it is the boundary between the two new pillars, but the bricks of type $\B$ newly placed above and below the pillars cross it.}
+\label{en:fig:surgery}
+\end{figure}
+
+\Needspace*{9\baselineskip}
+\begin{ENlemma}[Enlarging the width by $b$]\label{en:lem:Eb}
+Let $a<b$ be coprime, and put $c=ab$. Let $T$ be a fault-free tiling of the $m\times n$ board, and suppose $a\mid m$, $m>c$. Suppose that, for an $r$ with $a\mid r$, $T$ contains a pillar $U$ of type $\A$ in the rectangle $\ro{r}{r+c}\times\ro{n-a}{n}$ at the right edge (since $U$ is contained in the board, $r+c\le m$). Then there is a fault-free tiling $T'$ of the $m\times(n+b)$ board that satisfies the following.
+\begin{enumerate}[label=\textup{(E\arabic*)},leftmargin=3.2em]
+\item $T'$ contains all the bricks of $T$ other than those of $U$. In particular, it contains all the bricks of type $\B$ of $T$.
+\item $T'$ contains a pillar of type $\A$ in $\ro{r}{r+c}\times\ro{n+b-a}{n+b}$ at the right edge.
+\end{enumerate}
+\end{ENlemma}
+\begin{proof}
+Remove $U$ from $T$, and fill $\ro{r}{r+c}\times\ro{n-a}{n+b}$, from the left, with a pillar of type $\B$ (width $b$) and a pillar of type $\A$ (width $a$), in this order (Figure~\ref{en:fig:surgery}). The remaining rectangles $\ro{0}{r}\times\ro{n}{n+b}$ and $\ro{r+c}{m}\times\ro{n}{n+b}$ (henceforth called the upper and lower strips) both have heights that are multiples of $a$, so we fill them with grids of type $\B$. This is a tiling, and it satisfies (E1) and (E2) of the conclusion. We check that it has no fault.
+
+\emph{Vertical line $k$.} The bricks of $U$ do not cross a vertical line $k\le n-a$, so if $k\le n-a$, a brick of $T\setminus U$ crosses it. If $n-a<k<n-a+b$, the new pillar of type $\B$ crosses it. When $k=n-a+b$, we have $n<k<n+b$ by $a<b$. Since $m>c$, at least one of the upper and lower strips is nonempty, and its bricks of type $\B$ cross the line. If $n-a+b<k<n+b$, the new pillar of type $\A$ crosses it.
+
+\emph{Horizontal line $k$.} If $k\le r$ or $k\ge r+c$, the bricks of $U$ do not cross the horizontal line $k$, so a brick of $T\setminus U$ crosses it. When $r<k<r+c$, we have $a\nmid k-r$ or $b\nmid k-r$ by statement~\eqref{en:eq:nocommon}. In the former case the new pillar of type $\B$ crosses it, and in the latter case the new pillar of type $\A$ crosses it.
+\end{proof}
+
+\section{\texorpdfstring{Sufficiency: the case $a\ge2$}{Sufficiency: the case a ≥ 2}}\label{en:sec:two}
+
+In this section we assume $2\le a<b$. Then $a<b<c$, and this inequality gives the facts used below, for example that a given line passes through the interior of a given grid, and that the endpoints of the row ranges in the tables are in increasing order. Moreover, $c$ is divisible by both $a$ and $b$, and, as stated at the beginning of Section~\ref{en:sec:tools}, $a\nmid b$, $b\nmid a$. Hence, for any integer $i$, $ai-b$ is not divisible by $a$, and $bi-a$ is not divisible by $b$. We use this repeatedly when checking that a line does not fall on a seam of a grid.
+
+Suppose that \Gone{} and \Gtwo{} hold. By \Gone{}, transposing if necessary, we may assume that at least one of the following holds. When both hold, either one may be used.
+\begin{itemize}
+\item \textbf{Case I}: $ab\mid m$. (The case where $a$ and $b$ divide the same side. Since they are coprime, their product also divides it.)
+\item \textbf{Case II}: $a\mid m$ and $b\mid n$.
+\end{itemize}
+In either case, we write down a base tiling whose height is equal to $m$ from the start, and enlarge its width up to $n$ by Lemma~\ref{en:lem:Eb}.
+
+\subsection{Case I}
+
+The board of the base tiling $D$ has height $qc$ ($q\ge3$) and width $n_0=c+a+b+as$ ($s\ge0$). A part of width $c$ can be filled either with $b$ bricks of type $\A$ or with $a$ bricks of type $\B$. In $D$, we switch between these two ways of filling according to the row, and shift the positions of the leftover parts of width $a$ and of width $b$ to the left and right. Then the seams no longer line up on the same line.
+
+\Needspace*{4\baselineskip}
+\begin{ENlemma}[Base tiling $D$]\label{en:lem:D}
+Let $2\le a<b$ be coprime, and put $c=ab$. Let $q\ge3$, $s\ge0$, and put $n_0=c+a+b+as$. The grids of Table~\ref{en:tab:D} give a fault-free tiling of the $qc\times n_0$ board (Figure~\ref{en:fig:D}). Moreover, in its rectangle $\ro{(q-1)c}{qc}\times\ro{n_0-a}{n_0}$ at the right edge, there is a pillar of type $\A$.
+\end{ENlemma}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Base tiling $D$. The board is $qc\times n_0$, $c=ab$, $n_0=c+a+b+as$, $q\ge3$, $s\ge0$. When $s=0$, $P_5$ is empty.}\label{en:tab:D}
+\begin{tabular}{@{}c c l l@{\hspace{10mm}}c c l l@{}}
+\toprule
+ & Type & Row range & Column range & & Type & Row range & Column range\\
+\midrule
+$P_1$&$\A$&$\ro{0}{c}$&$\ro{0}{a}$ & $P_7$&$\B$&$\ro{c}{qc}$&$\ro{0}{b}$\\
+$P_2$&$\B$&$\ro{0}{c}$&$\ro{a}{a+b}$ & $P_8$&$\A$&$\ro{c}{c+b}$&$\ro{b}{a+b}$\\
+$P_3$&$\A$&$\ro{0}{b}$&$\ro{a+b}{n_0}$ & $P_9$&$\B$&$\ro{c+b}{(q-1)c+b}$&$\ro{b}{b+c}$\\
+$P_4$&$\B$&$\ro{b}{b+c}$&$\ro{a+b}{a+c}$ & $P_{10}$&$\A$&$\ro{c+b}{(q-1)c+b}$&$\ro{b+c}{n_0}$\\
+$P_5$&$\A$&$\ro{b}{b+c}$&$\ro{a+c}{n_0-b}$ & $P_{11}$&$\A$&$\ro{(q-1)c+b}{qc}$&$\ro{b}{n_0}$\\
+$P_6$&$\B$&$\ro{b}{b+c}$&$\ro{n_0-b}{n_0}$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\begin{tabular}{@{}c@{\hspace{16mm}}c@{}}
+\input{figs/D0.tex} & \input{figs/D.tex}\\[3pt]
+{\small (a) $q=3$, $s=0$: $18\times11$} & {\small (b) $q=4$, $s=1$: $24\times13$}
+\end{tabular}
+\caption{Base tiling $D$ ($a=2$, $b=3$). Blue is type $\A$ and orange is type $\B$, and the number $i$ denotes $P_i$. In (a), $P_5$ is empty. In (b), the extra width $as=2$ is taken up by $P_3$, $P_5$, $P_{10}$, $P_{11}$, and the extra height by $P_7$, $P_9$, $P_{10}$.}\label{en:fig:D}
+\end{figure}
+
+\begin{proof}
+That each rectangle can be filled with a grid of the specified type follows from the lengths of its sides. For example, the width of $P_3$ is $c+as=a(b+s)$, the width of $P_4$ is $c-b=b(a-1)$, the width of $P_{10}$ is $a(s+1)$, and $P_{11}$ has height $c-b=b(a-1)$ and width $c+a+as=a(b+1+s)$. If we divide the rows into ranges, the rectangles that meet each range are, in order from the left, as follows, and in every row the columns are covered without overlap.
+\[
+\begin{array}{ll@{\qquad}ll}
+\ro{0}{b}: & P_1,P_2,P_3 & \ro{b}{c}: & P_1,P_2,P_4,P_5,P_6\\
+\ro{c}{c+b}: & P_7,P_8,P_4,P_5,P_6 & \ro{c+b}{(q-1)c+b}: & P_7,P_9,P_{10}\\
+\ro{(q-1)c+b}{qc}: & P_7,P_{11}
+\end{array}
+\]
+\Needspace*{4\baselineskip}
+Next, we check that every line is crossed.
+
+\emph{Vertical line $k$} ($0<k<n_0$). When $k>a+b$, put $d=k-(a+b)$. Then $0<d<c+as$. The boundaries between $P_4$ and $P_5$ and between $P_5$ and $P_6$ are at $d=c-b$ and $d=c-b+as$, and neither is divisible by $a$. Therefore, when $a\mid d$, $k$ does not fall on these boundaries. Case by case, the grid that crosses the line is as follows.
+\begin{center}\small
+\begin{tabular}{@{}ll>{\raggedright\arraybackslash}p{0.5\textwidth}@{}}
+\toprule
+Range of $k$ & Crossing grid & Reason\\
+\midrule
+$k<a$ & $P_1$ & the width is that of a single brick\\
+$k=a$ & $P_7$ & the width is that of a single brick, and $0<a<b$\\
+$a<k<a+b$ & $P_2$ & the width is that of a single brick\\
+$k=a+b$ & $P_9$ & the distance from the left edge is $a$, and $0<a<c$ and $b\nmid a$\\
+$k>a+b$, $a\nmid d$ & $P_3$ & the distance $d$ from the left edge is not divisible by $a$\\
+$a\mid d$, $d<c-b$ & $P_4$ & $b\nmid d$ by~\eqref{en:eq:nocommon}\\
+$a\mid d$, $c-b<d<c-b+as$ & $P_5$ & the distance $d-(c-b)$ from the left edge is not divisible by $a$\\
+$a\mid d$, $d>c-b+as$ & $P_6$ & the width is that of a single brick\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+In the row $k=a+b$ of the table, we used that $P_9$ is nonempty because $q\ge3$. If we took $q=2$, then $P_9$ and $P_{10}$ would be empty, and none of the remaining grids would cross the vertical line $a+b$, so this line would be a fault. This is the only place where the assumption $q\ge3$ is used in checking that there is no fault (the claim about the pillar at the right edge, at the end of the lemma, also uses $q\ge3$, for the fact that $P_{10}$ is nonempty).
+
+\emph{Horizontal line $k$} ($0<k<qc$). Since $c+b$ and $(q-1)c+b$ are not divisible by $a$, when $a\mid k$, $k$ does not coincide with these.
+\begin{center}\small
+\begin{tabular}{@{}ll>{\raggedright\arraybackslash}p{0.5\textwidth}@{}}
+\toprule
+Range of $k$ & Crossing grid & Reason\\
+\midrule
+$k<c$ & $P_1$ or $P_2$ & by~\eqref{en:eq:nocommon}, $b\nmid k$ or $a\nmid k$\\
+$k=c$ & $P_6$ & the distance $c-b$ from the top edge is not divisible by $a$\\
+$k>c$, $a\nmid k$ & $P_7$ & the top edge $c$ is a multiple of $a$\\
+$a\mid k$, $c<k<c+b$ & $P_8$ & the height is that of a single brick\\
+$a\mid k$, $c+b<k<(q-1)c+b$ & $P_9$ & the distance $k-c-b$ from the top edge is not divisible by $a$\\
+$a\mid k$, $k>(q-1)c+b$ & $P_{11}$ & the top edge is a multiple of $b$, and $b\nmid k$\\
+\bottomrule
+\end{tabular}
+\end{center}
+In the last row of the table, $b\nmid k$ holds for the following reason: $k$ lies between $(q-1)c$ and $qc$, so $c\nmid k$, and combining this with $a\mid k$ shows it.
+
+The pillar at the right edge consists of the bottom brick of the rightmost column of bricks of $P_{10}$ (rows $\ro{(q-1)c}{(q-1)c+b}$) and the $a-1$ bricks of the rightmost column of bricks of $P_{11}$.
+\end{proof}
+
+\begin{ENproposition}[Case I]\label{en:prop:I}
+Let $2\le a<b$ be coprime. If $ab\mid m$ and \Gtwo{} holds, then there exists a fault-free tiling of the $m\times n$ board.
+\end{ENproposition}
+\begin{proof}
+Put $m=qc$; then $q\ge3$ by Lemma~\ref{en:lem:bound}~(2). Also, by Lemma~\ref{en:lem:rep}, we can write $n=c+a+b+as+bt$ with $s,t\ge0$. So we start from the base tiling $D$ of size $qc\times(c+a+b+as)$ (Lemma~\ref{en:lem:D}) and apply Lemma~\ref{en:lem:Eb} $t$ times with $r=(q-1)c$, enlarging the width by $bt$. We have $a\mid r$, $a\mid m$, $m>c$, and the pillar at the right edge is preserved by (E2), so the lemma can be applied repeatedly.
+\end{proof}
+
+\subsection{Case II}
+
+The board of the base tiling $E$ has height $2c+a+as$ ($s\ge0$) and width $2c+b$. First let $s=0$, and fill the whole board with a grid of type $\B$. Its seams are at the multiples of $b$ for vertical lines and at the multiples of $a$ for horizontal lines. So, using the fact that a $c\times c$ square can also be filled with a grid of type $\A$, we replace four squares by grids of type $\A$ so that every seam is crossed. The four squares are arranged like a pinwheel around the single central brick $Q_{11}$ (Figure~\ref{en:fig:E} (a)). When $s\ge1$, we insert $s$ rows of bricks of type $\B$ immediately above the bottom row of bricks of the lower square ($Q_2$ and $Q_4$), and stretch the tiling vertically (the same figure, (b)).
+
+\begin{ENlemma}[Base tiling $E$]\label{en:lem:E}
+Let $2\le a<b$ be coprime, and put $c=ab$. Let $s\ge0$, and put $m_0=2c+a+as$. The grids of Table~\ref{en:tab:E} give a fault-free tiling of the $m_0\times(2c+b)$ board (Figure~\ref{en:fig:E}). Moreover, in its rectangle $\ro{c}{2c}\times\ro{2c+b-a}{2c+b}$ at the right edge, there is a pillar of type $\A$.
+\end{ENlemma}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Base tiling $E$. The board is $m_0\times(2c+b)$, $c=ab$, $m_0=2c+a+as$, $s\ge0$. When $s=0$, $Q_3$ is empty.}\label{en:tab:E}
+\begin{tabular}{@{}c c l l@{\hspace{10mm}}c c l l@{}}
+\toprule
+ & Type & Row range & Column range & & Type & Row range & Column range\\
+\midrule
+$Q_1$&$\A$&$\ro{a}{c+a}$&$\ro{0}{c}$ & $Q_7$&$\B$&$\ro{0}{a}$&$\ro{0}{c}$\\
+$Q_2$&$\A$&$\ro{c+a}{2c+a-b}$&$\ro{b}{c+b}$ & $Q_8$&$\B$&$\ro{0}{c}$&$\ro{2c}{2c+b}$\\
+$Q_3$&$\B$&$\ro{2c+a-b}{m_0-b}$&$\ro{b}{c+b}$ & $Q_9$&$\B$&$\ro{c+a}{m_0}$&$\ro{0}{b}$\\
+$Q_4$&$\A$&$\ro{m_0-b}{m_0}$&$\ro{b}{c+b}$ & $Q_{10}$&$\B$&$\ro{2c}{m_0}$&$\ro{c+b}{2c+b}$\\
+$Q_5$&$\A$&$\ro{0}{c}$&$\ro{c}{2c}$ & $Q_{11}$&$\B$&$\ro{c}{c+a}$&$\ro{c}{c+b}$\\
+$Q_6$&$\A$&$\ro{c}{2c}$&$\ro{c+b}{2c+b}$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\begin{tabular}{@{}c@{\hspace{14mm}}c@{}}
+\input{figs/E0.tex} & \input{figs/E.tex}\\[3pt]
+{\small (a) $s=0$: $14\times15$} & {\small (b) $s=2$: $18\times15$}
+\end{tabular}
+\caption{Base tiling $E$ ($a=2$, $b=3$). Blue is type $\A$ and orange is type $\B$, and the number $i$ denotes $Q_i$. In (a), $Q_3$ is empty.}\label{en:fig:E}
+\end{figure}
+
+\begin{proof}
+That each rectangle can be filled with a grid of the specified type follows from the lengths of its sides. For example, the height of $Q_2$ is $c-b=b(a-1)$, the height of $Q_3$ is $as$, the height of $Q_9$ is $c+as$, and the height of $Q_{10}$ is $a+as$. The rectangles $Q_2,Q_3,Q_4$ are stacked vertically in this order and fill $\ro{c+a}{m_0}\times\ro{b}{c+b}$. We write this as $Q_{2\text{--}4}$. If we divide the rows into ranges, the rectangles that meet each range are, in order from the left, as follows, and in every row the columns are covered without overlap.
+\[
+\begin{array}{ll@{\qquad}ll}
+\ro{0}{a}: & Q_7,Q_5,Q_8 & \ro{a}{c}: & Q_1,Q_5,Q_8\\
+\ro{c}{c+a}: & Q_1,Q_{11},Q_6 & \ro{c+a}{2c}: & Q_9,Q_{2\text{--}4},Q_6\\
+\ro{2c}{m_0}: & Q_9,Q_{2\text{--}4},Q_{10}
+\end{array}
+\]
+\Needspace*{4\baselineskip}
+Next, we check that every line is crossed.
+
+\emph{Vertical line $k$} ($0<k<2c+b$). The column ranges of the grids $Q_7,Q_{11},Q_{10}$ of type $\B$ are $\ro{0}{c}$, $\ro{c}{c+b}$, $\ro{c+b}{2c+b}$, and every left edge is a multiple of $b$. If $b\nmid k$, then $k$ does not coincide with the boundaries $c$, $c+b$ of the ranges, so it lies in the interior of one of the three ranges. Its distance from the left edge of that range is not divisible by $b$ either, so that grid crosses the line. When $b\mid k$, there is no multiple of $b$ between $2c$ and $2c+b$, so $k\le2c$.
+\begin{center}\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Range of $k$ & Crossing grid & Reason\\
+\midrule
+$b\nmid k$ & one of $Q_7$, $Q_{11}$, $Q_{10}$ & as stated above\\
+$b\mid k$, $k<c$ & $Q_1$ & $a\nmid k$ by~\eqref{en:eq:nocommon}\\
+$b\mid k$, $k=c$ & $Q_4$ & the distance $c-b$ from the left edge is not divisible by $a$\\
+$b\mid k$, $c<k<2c$ & $Q_5$ & applying~\eqref{en:eq:nocommon} to $k-c$ gives $a\nmid k-c$\\
+$b\mid k$, $k=2c$ & $Q_6$ & the distance $c-b$ from the left edge is not divisible by $a$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\emph{Horizontal line $k$} ($0<k<m_0$). The row ranges of the grids $Q_8,Q_{11},Q_9$ of type $\B$ are $\ro{0}{c}$, $\ro{c}{c+a}$, $\ro{c+a}{m_0}$, and every top edge is a multiple of $a$. Hence, if $a\nmid k$, one of these crosses the line, for the same reason as in the case of vertical lines. Moreover, the top edges $2c+a-b$, $m_0-b$ of $Q_3$ and $Q_4$ are numbers obtained by subtracting $b$ from a multiple of $a$, so they are not divisible by $a$. Therefore, when $a\mid k$, $k$ does not coincide with these. Since $a<b$, the top edge of $Q_3$ is less than $2c$.
+\begin{center}\small
+\begin{tabular}{@{}ll>{\raggedright\arraybackslash}p{0.5\textwidth}@{}}
+\toprule
+Range of $k$ & Crossing grid & Reason\\
+\midrule
+$a\nmid k$ & one of $Q_8$, $Q_{11}$, $Q_9$ & as stated above\\
+$a\mid k$, $k<c$ & $Q_5$ & $b\nmid k$ by~\eqref{en:eq:nocommon}\\
+$a\mid k$, $k=c$ & $Q_1$ & the distance $c-a$ from the top edge is not divisible by $b$\\
+$a\mid k$, $c<k<2c$ & $Q_6$ & applying~\eqref{en:eq:nocommon} to $k-c$ gives $b\nmid k-c$\\
+$a\mid k$, $2c\le k<m_0-b$ & $Q_3$ & the distance from the top edge is not divisible by $a$\\
+$a\mid k$, $k\ge2c$, $k>m_0-b$ & $Q_4$ & the height is that of a single brick\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The pillar at the right edge is the rightmost column of bricks of $Q_6$.
+\end{proof}
+
+\begin{ENproposition}[Case II]\label{en:prop:II}
+Let $2\le a<b$ be coprime. If $a\mid m$, $b\mid n$ and \Gtwo{} holds, then there exists a fault-free tiling of the $m\times n$ board.
+\end{ENproposition}
+\begin{proof}
+By Lemma~\ref{en:lem:bound}~(3), we have $m\ge2c+a$, $n\ge2c+b$. Since $a\mid m$, $b\mid n$, we can write $m=2c+a+as$, $n=2c+b+bt$ with $s,t\ge0$. So we start from the base tiling $E$ of size $m\times(2c+b)$ (Lemma~\ref{en:lem:E}) and apply Lemma~\ref{en:lem:Eb} $t$ times with $r=c$, enlarging the width by $bt$. We have $a\mid c$, $a\mid m$, $m>c$, and the pillar at the right edge is preserved by (E2), so the lemma can be applied repeatedly.
+\end{proof}
+
+\section{\texorpdfstring{Sufficiency: the case $a=1$}{Sufficiency: the case a = 1}}\label{en:sec:one}
+
+In this section we let $a=1$, $b\ge2$. A brick of type $\A$ is a vertical bar of length $b$, and a brick of type $\B$ is a horizontal bar of length $b$. Lemma~\ref{en:lem:Eb} holds for $a=1$ as well, and a pillar becomes a single vertical bar. On the other hand, the base tilings $D$, $E$ use $a\nmid b$, so they cannot be used for $a=1$. Instead, we prepare a separate base tiling for each remainder of the width on division by $b$, and enlarge it both vertically and horizontally by Lemma~\ref{en:lem:Eb}. For $a=1$ the divisibility conditions hold automatically, so Lemma~\ref{en:lem:Eb} can be used in the following form.
+
+\begin{ENlemma}\label{en:lem:grow}
+Let $a=1$, $b\ge2$, $m_0>b$, $n_0>b$, and suppose that a fault-free tiling $T$ of the $m_0\times n_0$ board contains at least one brick of type $\A$ in the rightmost column and covers the bottom-left corner cell with a brick of type $\B$. Then, for all $i,j\ge0$, there exists a fault-free tiling of the $(m_0+bi)\times(n_0+bj)$ board.
+\end{ENlemma}
+\begin{proof}
+Since $a=1$, we have $c=b$, and among the hypotheses of Lemma~\ref{en:lem:Eb} the only ones that need to be checked are that the height of the board is greater than $b$ and that there is a pillar of type $\A$ at the right edge. Since $m_0>b$, Lemma~\ref{en:lem:Eb} can be applied to a brick of type $\A$ in the rightmost column. By (E2) the pillar at the right edge is preserved, so we repeat this $j$ times and enlarge the width by $bj$. By (E1), the brick of type $\B$ at the bottom-left corner remains. Transposing, we obtain a board whose height is $n_0+bj>b$, and the brick of type $\B$ at the bottom-left corner becomes a brick of type $\A$ covering the top-right corner. We then apply Lemma~\ref{en:lem:Eb} $i$ times with $r=0$, and transpose back.
+\end{proof}
+
+\subsection{\texorpdfstring{The base tilings $F_1$, $F_2$}{The base tilings F1, F2}}
+
+For $a=1$, only vertical bars can cross a horizontal line, and only horizontal bars can cross a vertical line. So we arrange the vertical bars in a staggered way, so that the horizontal line at an end of one vertical bar is crossed by other bars, and we also place the horizontal bars so that the positions of the seams above and below are offset from each other.
+
+Moreover, we make both base tilings unchanged by a rotation of 180 degrees. Rotating the $m\times n$ board by 180 degrees does not change the types of the bricks, and sends vertical line $k$ to vertical line $n-k$ and horizontal line $k$ to horizontal line $m-k$. Hence, in a tiling that is unchanged by the rotation, if we check that the vertical lines with $k\le n/2$ and the horizontal lines with $k\le m/2$ are crossed, then the remaining lines are crossed as well. We write $R'$ for the rectangle $R$ rotated by 180 degrees. If $R$ is $\ro{y}{y'}\times\ro{x}{x'}$, then $R'$ is $\ro{m-y'}{m-y}\times\ro{n-x'}{n-x}$.
+
+\Needspace*{8\baselineskip}
+\begin{ENlemma}[Base tilings $F_1$, $F_2$]\label{en:lem:F}
+Let $a=1$.
+\begin{enumerate}[label=\textup{(\arabic*)}]
+\item If $b\ge2$, $1\le e<b$, then the six grids $R_1,\dots,R_6$ of Table~\ref{en:tab:F1}, together with $R_1',\dots,R_5'$ obtained by rotating $R_1,\dots,R_5$ by 180 degrees, give a fault-free tiling of the $3b\times(2b+e)$ board.
+\item If $b\ge3$, then the seven grids $S_1,\dots,S_7$ of Table~\ref{en:tab:F2}, together with $S_1',\dots,S_6'$ obtained by rotating $S_1,\dots,S_6$ by 180 degrees, give a fault-free tiling of the $3b\times3b$ board.
+\end{enumerate}
+Both contain a brick of type $\A$ in the rightmost column and cover the bottom-left corner cell with a brick of type $\B$ (Figure~\ref{en:fig:F}).
+\end{ENlemma}
+
+\begin{table}[htbp]
+\centering\small
+\caption{The base tiling $F_1$. The board is $3b\times(2b+e)$, $1\le e<b$. The central $R_6$ is unchanged by a rotation of 180 degrees.}\label{en:tab:F1}
+\begin{tabular}{@{}c c l l@{\hspace{8mm}}c c l l@{}}
+\toprule
+ & Type & Row range & Column range & & Type & Row range & Column range\\
+\midrule
+$R_1$&$\A$&$\ro{0}{b}$&$\ro{0}{e}$ & $R_4$&$\B$&$\ro{b-1}{b}$&$\ro{e}{b+e}$\\
+$R_2$&$\A$&$\ro{b-1}{2b-1}$&$\ro{b+e}{2b+e}$ & $R_5$&$\B$&$\ro{b}{b+1}$&$\ro{0}{b}$\\
+$R_3$&$\B$&$\ro{0}{b-1}$&$\ro{e}{2b+e}$ & $R_6$&$\A$&$\ro{b}{2b}$&$\ro{b}{b+e}$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering\small
+\caption{The base tiling $F_2$. The board is $3b\times3b$, $b\ge3$. The central $S_7$ is unchanged by a rotation of 180 degrees.}\label{en:tab:F2}
+\begin{tabular}{@{}c c l l@{\hspace{8mm}}c c l l@{}}
+\toprule
+ & Type & Row range & Column range & & Type & Row range & Column range\\
+\midrule
+$S_1$&$\A$&$\ro{0}{b}$&$\ro{0}{b-1}$ & $S_5$&$\B$&$\ro{0}{b-1}$&$\ro{2b}{3b}$\\
+$S_2$&$\A$&$\ro{0}{2b}$&$\ro{2b-1}{2b}$ & $S_6$&$\B$&$\ro{2b-1}{2b}$&$\ro{2b}{3b}$\\
+$S_3$&$\A$&$\ro{b-1}{2b-1}$&$\ro{2b}{3b}$ & $S_7$&$\A$&$\ro{b}{2b}$&$\ro{b+1}{2b-1}$\\
+$S_4$&$\B$&$\ro{0}{b}$&$\ro{b-1}{2b-1}$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\begin{tabular}{@{}c@{\hspace{14mm}}c@{}}
+\input{figs/F1.tex} & \input{figs/F2.tex}\\[3pt]
+{\small (a) $F_1$ ($b=4$, $e=2$)} & {\small (b) $F_2$ ($b=4$)}
+\end{tabular}
+\caption{Base tilings for $1\times4$ bars. Blue is type $\A$ and orange is type $\B$. The numbers $i$, $i'$ denote $R_i$, $R_i'$ in (a) and $S_i$, $S_i'$ in (b). When enlarging horizontally by Lemma~\ref{en:lem:grow}, what is replaced is a brick of type $\A$ in the rightmost column (one of the bars in $R_2$ in (a), and in $S_3$ in (b)). When enlarging vertically, the brick of type $\B$ covering the bottom-left corner cell (one of the bars in $R_3'$ in (a), and in $S_5'$ in (b)) is replaced after transposing.}
+\label{en:fig:F}
+\end{figure}
+
+\begin{proof}
+Every rectangle has height $b$ or $2b$ if it is of type $\A$, and width $b$ or $2b$ if it is of type $\B$, so it can be filled by a grid. The whole is unchanged by a rotation of 180 degrees, and row $i$ is sent to row $3b-1-i$. Since $b\ge2$, if $i\ge2b-1$ then $3b-1-i\le b<2b-1$. Hence it suffices to check for the rows $i<2b-1$ that the board is covered without overlap. As for the lines, we examine only the first half, both for vertical and for horizontal lines.
+
+\smallskip\noindent
+\textbf{(1)} Splitting the rows into ranges, the rectangles that meet them are, in order from the left, as follows, and in every row the columns are covered without overlap (when $b=2$, the last range is empty).
+\[
+\begin{array}{ll@{\qquad}ll}
+\ro{0}{b-1}: & R_1,R_3 & \ro{b-1}{b}: & R_1,R_4,R_2\\
+\ro{b}{b+1}: & R_5,R_6,R_2 & \ro{b+1}{2b-1}: & R_2',R_6,R_2
+\end{array}
+\]
+Vertical line $k$ ($0<k\le b+e/2$) is crossed by $R_5$ if $k<b$, and by $R_4$ if $k\ge b$. This is because $e<b\le k<b+e$.
+Horizontal line $k$ ($0<k\le3b/2$) is crossed by $R_1$ if $k<b$, by $R_2$ if $k=b$, and by $R_6$ if $k>b$. At $k=b$ we used $b<2b-1$, that is, $b\ge2$.
+In the rightmost column there is a brick of type $\A$ of $R_2$. The top-right corner is covered by a brick of type $\B$ of $R_3$, so the bottom-left corner is covered by a brick of type $\B$ of $R_3'$.
+
+\smallskip\noindent
+\textbf{(2)} Splitting the rows into ranges gives the following, and in every row the columns are covered without overlap.
+\[
+\begin{array}{ll@{\qquad}ll}
+\ro{0}{b-1}: & S_1,S_4,S_2,S_5 & \ro{b-1}{b}: & S_1,S_4,S_2,S_3\\
+\ro{b}{b+1}: & S_6',S_2',S_7,S_2,S_3 & \ro{b+1}{2b-1}: & S_3',S_2',S_7,S_2,S_3
+\end{array}
+\]
+Since $b\ge3$, we have $3b/2<2b-1$.
+Vertical line $k$ ($0<k\le3b/2$) is crossed by $S_6'$ if $k<b$, and by $S_4$ if $k\ge b$.
+Horizontal line $k$ ($0<k\le3b/2$) is crossed by $S_1$ if $k<b$, and by $S_3$ if $k\ge b$.
+In the rightmost column there is a brick of type $\A$ of $S_3$. The top-right corner is covered by a brick of type $\B$ of $S_5$, so the bottom-left corner is covered by a brick of type $\B$ of $S_5'$.
+\end{proof}
+
+\subsection{\texorpdfstring{The case $b\ge3$}{The case b ≥ 3}}\label{en:sec:three}
+
+\begin{ENproposition}\label{en:prop:one}
+Let $a=1$, $b\ge3$. If \Gone\ and \Gtwo\ hold, then there exists a fault-free tiling of the $m\times n$ board.
+\end{ENproposition}
+\begin{proof}
+Transposing if necessary, we may assume $b\mid m$. By Lemma~\ref{en:lem:bound} we have $m,n\ge2b+1$, so $m=bq$, $q\ge3$. Write $n=2b+e+bj$ ($1\le e\le b$, $j\ge0$). It suffices to apply Lemma~\ref{en:lem:grow} to the base tiling $F_1$ if $e<b$, and to $F_2$ if $e=b$ (both from Lemma~\ref{en:lem:F}), and to enlarge the height by $b(q-3)$ and the width by $bj$.
+\end{proof}
+
+\subsection{\texorpdfstring{The case $b=2$}{The case b = 2}}\label{en:sec:domino}
+
+\begin{ENproposition}[Graham~{\cite[p.~124]{en:Graham}}]\label{en:prop:domino}
+Let $a=1$, $b=2$. If \Gone, \Gtwo, \Gthree\ hold, then there exists a fault-free tiling of the $m\times n$ board.
+\end{ENproposition}
+\begin{proof}
+\Gone\ is equivalent to $mn$ being even, and by Lemma~\ref{en:lem:rep}, \Gtwo\ is equivalent to each of $m$ and $n$ being expressible in the form $2+x+2y$ with positive integers $x,y$. A number of this form is at least $5$, and conversely an integer $l$ that is at least $5$ can be written in this form by taking $x=l-4$, $y=1$. Hence \Gtwo\ is equivalent to $m,n\ge5$.
+
+The base tiling $F_1$ with $b=2$, $e=1$ (Lemma~\ref{en:lem:F} (1)) is a fault-free tiling of the $6\times5$ board (Figure~\ref{en:fig:domino} (a)). By Lemma~\ref{en:lem:grow}, from this we obtain fault-free tilings of the boards
+\[
+(6+2i)\times(5+2j)\quad(i,j\ge0)
+\]
+which are all the boards in which $m$ is an even number at least $6$ and $n$ is an odd number at least $5$. If the parities are the other way round, it suffices to transpose.
+
+When $m,n$ are both even, we use the tiling of the $6\times8$ board in Figure~\ref{en:fig:domino} (b). We draw it once more, with the rows and columns numbered.
+\begin{center}
+\input{figs/d68t.tex}
+\end{center}
+In this tiling, the top-left cells of the $10$ bricks of type $\A$ are
+\[
+(0,0),\ (0,3),\ (1,6),\ (1,7),\ (2,2),\ (2,5),\ (3,0),\ (3,1),\ (4,4),\ (4,7)
+\]
+and those of the $14$ bricks of type $\B$ are
+\[
+(0,1),\ (0,4),\ (0,6),\ (1,1),\ (1,4),\ (2,0),\ (2,3),\ (3,3),\ (3,6),\ (4,2),\ (4,5),\ (5,0),\ (5,2),\ (5,5)
+\]
+($24$ bricks in all). This one too is unchanged by a rotation of 180 degrees, so it suffices to examine only vertical lines $1,2,3,4$ and horizontal lines $1,2,3$. The bricks of type $\B$ whose top-left cells are $(2,0),(0,1),(4,2),(2,3)$ cross vertical lines $1,2,3,4$, respectively, and the bricks of type $\A$ whose top-left cells are $(0,0),(1,6),(2,2)$ cross horizontal lines $1,2,3$, respectively. Hence there is no fault. Moreover, it contains, in the rightmost column, the brick of type $\A$ whose top-left cell is $(1,7)$, and it covers the bottom-left corner cell with the brick of type $\B$ whose top-left cell is $(5,0)$. By Lemma~\ref{en:lem:grow}, we obtain the $(6+2i)\times(8+2j)$ boards. If $m,n$ are both even numbers at least $6$ and $(m,n)\ne(6,6)$, then one of them is at least $8$, so, transposing if necessary, the board is of this form.
+\end{proof}
+
+\section{Proof of the main theorem and consequences}\label{en:sec:main}
+
+\subsection{Proof of the main theorem}\label{en:sec:mainproof}
+
+Combining the results so far, we prove Theorem~\ref{en:thm:main} and Corollary~\ref{en:cor:nontrivial}. In this section we do not assume $a<b$. In Sections~\ref{en:sec:mainproof} and~\ref{en:sec:minimal} we assume, as in the theorem, that $a,b$ are coprime and $a\ne b$.
+
+\begin{proof}[\proofname\ of Theorem~\ref{en:thm:main}]
+Necessity was shown at the end of Section~\ref{en:sec:nec}, by Propositions~\ref{en:prop:G1}, \ref{en:prop:G2} and~\ref{en:prop:G3}. We show sufficiency. In case (i), a single brick is a fault-free tiling. In case (ii), exchanging $a,b$, we may assume $a<b$. If $a\ge2$, then by \Gone, transposing if necessary, we are in Case I or Case II of Section~\ref{en:sec:two}, so the claim follows from Propositions~\ref{en:prop:I} and~\ref{en:prop:II}. If $a=1$, then $b\ge2$; when $b\ge3$ the claim follows from Proposition~\ref{en:prop:one}, and when $b=2$ it follows from Proposition~\ref{en:prop:domino}.
+\end{proof}
+
+\begin{proof}[\proofname\ of Corollary~\ref{en:cor:nontrivial}]
+The area of a single brick is $ab$, so if there is a fault-free tiling that uses at least two bricks, then (i) is not the case, and (ii) holds by Theorem~\ref{en:thm:main}. Conversely, if (ii) holds, then a fault-free tiling exists, and by Lemma~\ref{en:lem:bound}~(1) we have $m,n\ge ab+a+b$, so the board is larger than a single brick and there are at least two bricks.
+\end{proof}
+
+\subsection{Boards of minimum area}\label{en:sec:minimal}
+
+We continue to assume that $a,b$ are coprime and $a\ne b$. What we show is that, among the boards that have a fault-free tiling by at least two bricks, the only ones of minimum area are $3ab\times(ab+a+b)$ and its transpose (Corollary~\ref{en:cor:minimal}). This is determined by the lower bounds of Lemma~\ref{en:lem:bound}.
+
+\begin{proof}[\proofname\ of Corollary~\ref{en:cor:minimal}]
+Put $c=ab$. First we check that the $3c\times(c+a+b)$ board satisfies \Gone--\Gthree. Since $3c$ is divisible both by $a$ and by $b$, \Gone\ holds. Since $3c=c+a\cdot b+b\cdot a$, $c+a+b=c+a\cdot1+b\cdot1$, \Gtwo\ holds by Lemma~\ref{en:lem:rep}. When $\{a,b\}=\{1,2\}$ the board is $6\times5$, so \Gthree\ holds as well. Hence, by Corollary~\ref{en:cor:nontrivial}, this board has a fault-free tiling by at least two bricks. Transposing it, the $(c+a+b)\times3c$ board has one as well.
+
+Next, suppose that the $m\times n$ board has such a tiling. By Corollary~\ref{en:cor:nontrivial}, \Gone--\Gthree\ hold. By \Gone, $a$ and $b$ either divide the same side among $m,n$ or divide different sides. If it is the same side, then, since $a,b$ are coprime, the product $ab$ also divides that side. Moreover, transposing does not change the area, and the two boards of the claim are interchanged with each other. So, transposing if necessary, we may assume that one of the following holds.
+
+\emph{The case $ab\mid m$.} By Lemma~\ref{en:lem:bound}~(2) and~(1), we have $m\ge3c$, $n\ge c+a+b$. Hence $mn\ge3c(c+a+b)$, and equality holds only when $m=3c$, $n=c+a+b$.
+
+\emph{The case $a\mid m$ and $b\mid n$.} By Lemma~\ref{en:lem:bound}~(3), we have $m\ge2c+a$, $n\ge2c+b$. Since
+\[
+(2c+a)(2c+b)-3c(c+a+b)=c(ab-a-b+1)=c(a-1)(b-1)\ge0
+\]
+we have $mn\ge3c(c+a+b)$. Equality holds only when $m=2c+a$, $n=2c+b$ and, in addition, $a=1$ or $b=1$. If $a=1$ then $(m,n)=(2b+1,\,3b)=(c+a+b,\,3c)$, and if $b=1$ then $(m,n)=(3a,\,2a+1)=(3c,\,c+a+b)$; in either case it is one of the two boards of the claim.
+\end{proof}
+
+When $a<b$, this minimum board is the board of the base tiling $D$ with $q=3$, $s=0$ (Lemma~\ref{en:lem:D}) if $a\ge2$, and of the base tiling $F_1$ with $e=1$ (Lemma~\ref{en:lem:F}) if $a=1$. For example, for the $2\times3$ brick it is $18\times11$ (Figure~\ref{en:fig:D} (a)), the area is $198$, and the number of bricks is $33$.
+
+\subsection{Reduction to the coprime case}\label{en:sec:gcd}
+
+Here we let $a,b,m,n$ be arbitrary positive integers, and we do not assume that $a,b$ are coprime either.
+
+Graham~\cite[p.~124]{en:Graham} states that, by changing the unit of length, one may take $a,b$ to be coprime. This is justified by the following proposition.
+
+\begin{ENproposition}\label{en:prop:gcd}
+Let $d$ be the greatest common divisor of $a,b$, and put $a=da'$, $b=db'$. Then a fault-free tiling of the $m\times n$ board by $a\times b$ bricks exists if and only if there are integers $m',n'$ with $m=dm'$, $n=dn'$ such that a fault-free tiling of the $m'\times n'$ board by $a'\times b'$ bricks exists.
+\end{ENproposition}
+\begin{proof}
+Let $T$ be a tiling of the $m\times n$ board by $a\times b$ bricks. The bricks that meet a single row are lined up from the left without gaps, and the width of each of them is a multiple of $d$. Hence the index of the leftmost column of each brick, and $n$, are multiples of $d$. The same holds for columns, so the index of the top row of each brick, and $m$, are also multiples of $d$. So let $T'$ be the set of all the $a'\times b'$ bricks obtained by dividing by $d$ the indices of the top row and the leftmost column of each brick of $T$, and its height and width. A brick of $T'$ covers cell $(i,j)$ if and only if the corresponding brick of $T$ covers cell $(di,dj)$, so $T'$ is a tiling of the $m'\times n'$ board, and $T$ is $T'$ scaled up by a factor of $d$ both vertically and horizontally. Conversely, scaling up a tiling of the $m'\times n'$ board by $a'\times b'$ bricks by a factor of $d$ gives a tiling of the $m\times n$ board by $a\times b$ bricks.
+
+We show that this correspondence preserves the presence or absence of a fault. For vertical line $k$: if $k=dk'$, then a brick of $T$ crosses vertical line $k$ if and only if the corresponding brick of $T'$ crosses vertical line $k'$. If $d\nmid k$, let $\ro{x}{x'}$ be the column range of the brick of $T$ that covers cell $(0,k-1)$; then $x<k\le x'$, and $k\ne x'$ because $d\mid x'$, so this brick crosses vertical line $k$. The same holds for horizontal lines.
+\end{proof}
+
+Combining this with Theorem~\ref{en:thm:main}, we obtain a criterion that does not assume coprimality. Conditions \Gone, \Gtwo\ can be kept in the same form, and it suffices to rewrite only \Gthree\ as (G3$'$) of Section~\ref{en:sec:intro}.
+
+\begin{proof}[\proofname\ of Theorem~\ref{en:thm:general}]
+The notation is as in Proposition~\ref{en:prop:gcd}.
+
+(1) We prove this in three stages.
+
+\emph{When $d$ does not divide one of $m,n$.} If a fault-free tiling exists, then $d\mid m$, $d\mid n$ by Proposition~\ref{en:prop:gcd}. Both when the board has the size of a single brick and when \Gtwo\ holds, since $a,b$ are multiples of $d$, we have $d\mid m$, $d\mid n$. That is, when $d$ fails to divide at least one of $m,n$, neither side of the equivalence holds.
+
+\emph{Dividing by $d$ does not change the conditions.} From now on, let $m=dm'$, $n=dn'$. Then the statement that the board has the size of a single brick, and each of \Gone, \Gtwo, (G3$'$), is equivalent to the one obtained by replacing $a,b,m,n$ with $a',b',m',n'$. This is because, in every equality and every divisibility relation that appears in any of the conditions, both sides may be divided by $d$.
+
+\emph{After the division, \textup{(G3$'$)} is the same as \Gthree.} Since $a',b'$ are coprime, if $b'=2a'$ then the common divisor $a'$ is equal to $1$, and $(a',b')=(1,2)$. In the same way, $a'=2b'$ holds only when $(a',b')=(2,1)$. Therefore (G3$'$) for $a',b',m',n'$ is the same as \Gthree. Since $a'\neq b'$, the conclusion follows from Proposition~\ref{en:prop:gcd} and Theorem~\ref{en:thm:main}.
+
+(2) We have $a'=b'=1$. By Lemma~\ref{en:lem:one}, a tiling that uses at least two $1\times1$ bricks always has a fault, so, by Proposition~\ref{en:prop:gcd}, a fault-free tiling exists only in the case $m'=n'=1$. Conversely, a single brick is a fault-free tiling.
+\end{proof}
+
+\section{A procedure for constructing a tiling}\label{en:sec:algo}
+
+As stated in Section~\ref{en:sec:plan}, the proof of sufficiency is also a procedure that actually constructs a tiling. In this section we assemble the content of Sections~\ref{en:sec:tools} through~\ref{en:sec:main} into one continuous procedure for given positive integers $a,b,m,n$. We do not assume that $a,b$ are coprime.
+
+The procedure consists of the following five steps. What is done in each step is shown, with the same numbers, in Example~\ref{en:ex:algo} and Figure~\ref{en:fig:ex}.
+
+\begin{enumerate}[label=\textbf{Step \arabic*.},leftmargin=*,itemsep=2pt]
+\item \textbf{Make them coprime.} Let $d$ be the greatest common divisor of $a,b$. Unless both of $m,n$ are divisible by $d$, no tiling exists. If both are divisible, divide all of $a,b,m,n$ by $d$. If necessary, swap $a,b$ so that $a\le b$.
+\item \textbf{Decide.} If the board has the size of a single brick, take that single brick as the answer and go to Step~5. Otherwise, if $a=b=1$ or if at least one of \Gone--\Gthree{} fails, no fault-free tiling exists. For \Gtwo, it suffices to check inequality~\eqref{en:eq:test} of Section~\ref{en:sec:prelim} for $l=m$ and $l=n$.
+\item \textbf{Place a base tiling.} Swapping $m,n$ if necessary, fit the board to one of the four cases of Table~\ref{en:tab:algo} and place its base tiling. When two or more cases apply, any of them may be chosen. However, depending on the choice, the resulting arrangement and the number of placements (defined below, after Table~\ref{en:tab:algo} in the text) may differ (Remark~\ref{en:rem:pillar}). The Lean function \code{build} (Section~\ref{en:sec:lean-corr}) goes through the rows of the table in order from the top, in every row examines first the orientation in which $m,n$ are not swapped, and chooses the first case that applies.
+\item \textbf{Enlarge.} As in Table~\ref{en:tab:algo}, replace the pillar at the right edge repeatedly and enlarge the board to the target size. In the two cases with $a=1$, enlarge in the order written in the table, first horizontally and then vertically (the order of the proof of Lemma~\ref{en:lem:grow}).
+\item \textbf{Return to the original problem.} If $m,n$ were swapped in Step~3, transpose the tiling. If we divided by $d$ in Step~1, scale the whole up by a factor of $d$ (Proposition~\ref{en:prop:gcd}). The swap of $a,b$ in Step~1 does not affect the result.
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{The base tiling placed in Step~3 and the way of enlarging in Step~4. Here $a,b,m,n$ are the values after the substitutions in Steps~1 to~3, with $a<b$ coprime, and $c=ab$. $\xi$ was defined in Section~\ref{en:sec:prelim}. $r$ is the row of the top edge of the pillar to be removed. When enlarging vertically, we transpose and take $r=0$.}\label{en:tab:algo}
+\begin{tabular}{@{}l@{\hspace{9pt}}l@{\hspace{9pt}}l@{}}
+\toprule
+Case & Base tiling (Step~3) & Way of enlarging (Step~4)\\
+\midrule
+$a\ge2$, $ab\mid m$ & $D$ ($q=m/c$, $s=\xi(n)-1$) & horizontally by $b$, $(n-c-a\,\xi(n))/b-1$ times\\
+ & & (Lemma~\ref{en:lem:Eb}, $r=(q-1)c$)\\
+\addlinespace
+$a\ge2$, $a\mid m$, $b\mid n$ & $E$ ($s=(m-2c)/a-1$) & horizontally by $b$, $(n-2c)/b-1$ times\\
+ & & (Lemma~\ref{en:lem:Eb}, $r=c$)\\
+\addlinespace
+$a=1$, $b\mid m$ & if $\xi(n)<b$, $F_1$ ($e=\xi(n)$); & horizontally by $b$, $(n-b-\xi(n))/b-1$ times ($r=b-1$),\\
+(if $b=2$, then $2\nmid n$) & if $\xi(n)=b$, $F_2$ & vertically by $b$, $m/b-3$ times (Lemma~\ref{en:lem:grow})\\
+\addlinespace
+$a=1$, $b=2$, & the tiling of Figure~\ref{en:fig:domino} (b) & horizontally by $2$, $(n-8)/2$ times ($r=1$),\\
+$2\mid m,n$, $n\ge8$ & & vertically by $2$, $(m-6)/2$ times (Lemma~\ref{en:lem:grow})\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The decisions in Steps~1 and~2 and what is obtained in Step~5 are correct by Proposition~\ref{en:prop:gcd} and Theorem~\ref{en:thm:general}. One of the four cases applies in Step~3, as stated at the beginning of Section~\ref{en:sec:two} and in the proofs of Propositions~\ref{en:prop:one} and~\ref{en:prop:domino}. We have $q\ge3$, and $s$ and the numbers of enlargements are nonnegative integers, by Lemma~\ref{en:lem:bound} and inequality~\eqref{en:eq:test}. The hypotheses of the lemmas are satisfied in Step~4, as shown in the proofs of Propositions~\ref{en:prop:I}, \ref{en:prop:II}, \ref{en:prop:one} and~\ref{en:prop:domino} and of Lemmas~\ref{en:lem:grow} and~\ref{en:lem:F}. The $r=1$ in the fourth row of Table~\ref{en:tab:algo} is the row of the top edge of the brick of type $\A$ in the rightmost column, as stated in the proof of Proposition~\ref{en:prop:domino}.
+
+We measure the effort of the procedure by the \textbf{number of placements} of bricks. The number of placements is the number of bricks of the base tiling of Step~3 plus, for every replacement of a pillar in Step~4, the number of bricks newly placed at that replacement (when a single brick is taken as the answer in Step~2, it is defined to be $1$). Since the bricks of a replaced pillar are placed again, the number of placements can be larger than the number $N$ of bricks of the finished tiling. However, the excess is small. The number of placements is less than
+\[
+N\Bigl(1+\frac{a}{2b+1}\Bigr)
+\]
+and, since $a\le b$, this is smaller than $\frac{3N}2$ (here $a,b$ are the values after the division in Step~1). The reason is as follows. One application of Lemma~\ref{en:lem:Eb} removes $a$ bricks, and the number of bricks increases by (the height of the board)$/a$. The height is a multiple of $a$, and the boards at the intermediate stages also have no fault, so they satisfy \Gtwo. Hence, by Lemma~\ref{en:lem:bound}~(3), the height is at least $2ab+a$, and the number of bricks increases by at least $2b+1$. That is, the number of bricks placed again is at most $a/(2b+1)$ times the number by which the number of bricks increases. The rewriting for the transpose and for the scaling is not counted in the number of placements. We have also written this procedure as a Lean function and proved its correctness and this estimate (Section~\ref{en:sec:lean-corr}).
+
+\begin{ENexample}\label{en:ex:algo}
+We tile a $48\times32$ board with $4\times6$ bricks. The step numbers below are those of Figure~\ref{en:fig:ex}.
+\begin{enumerate}[label=\textbf{Step \arabic*.},leftmargin=*,itemsep=1pt]
+\item The greatest common divisor of $4$ and $6$ is $d=2$, and both $48$ and $32$ are divisible by $2$. We divide everything by $2$ and turn the problem into that of tiling a $24\times16$ board with $2\times3$ bricks. We have $a=2$, $b=3$, $c=6$.
+\item Since $24$ is divisible by both $2$ and $3$, \Gone{} holds. We have $\xi(24)=3$, $\xi(16)=2$, and $24-6-2\cdot3=12>0$, $16-6-2\cdot2=6>0$, so \Gtwo{} also holds. Indeed, $24=2\cdot6+3\cdot4=2\cdot3+3\cdot6$ and $16=2\cdot5+3\cdot2=2\cdot2+3\cdot4$. Since \Gthree{} is a condition that restricts only $1\times2$ bricks, it holds here. Hence a fault-free tiling exists.
+\item Since $6\mid24$, the topmost case of Table~\ref{en:tab:algo} applies (if $m,n$ are swapped, the second case also applies, but here we choose the topmost case). We place the base tiling $D$ with $q=24/6=4$, $s=2-1=1$. Its size is $24\times13$ (the same one as Figure~\ref{en:fig:D} (b)).
+\item The operation of enlarging horizontally by $3$ is performed $6/3-1=1$ time, which gives $24\times16$. The pillar to be removed is the $2$ bricks of type $\A$ in the bottom $6$ rows at the right edge.
+\item Scaling the whole up by a factor of $2$, we obtain a fault-free tiling of the $48\times32$ board by $64$ bricks of size $4\times6$. Since $m,n$ were not swapped, we do not transpose.
+\end{enumerate}
+\end{ENexample}
+
+\begin{figure}[!htb]
+\centering\small
+\begin{tabular}{@{}c@{\hspace{12mm}}c@{\hspace{12mm}}c@{}}
+\input{figs/ex1.tex} & \input{figs_en/ex2.tex} & \input{figs/ex3.tex}\\[2pt]
+\textbf{Step 1}: divide everything by $2$ & \textbf{Step 2}: decide & \textbf{Step 3}: place a base tiling
+\end{tabular}
+
+\vspace{4mm}
+\begin{tabular}{@{}c@{\hspace{16mm}}c@{}}
+\input{figs/ex4.tex} & \input{figs/ex5.tex}\\[2pt]
+\textbf{Step 4}: enlarge horizontally by $3$ & \textbf{Step 5}: scale up by a factor of $2$
+\end{tabular}
+\caption{The procedure for constructing a tiling (Example~\ref{en:ex:algo}: a $48\times32$ board with $4\times6$ bricks). One cell of the square mesh in Step~1 corresponds to $2$ in the original length. The picture for Step~2 illustrates \Gtwo: the bars drawn outside the board divide the width and the height of the board, in two ways, into lengths $2$ (light gray) and lengths $3$ (dark gray). The numbers to the left of and below the pictures for Steps~3 and~4 are the row and column numbers, written at the position of the upper side of that row and of the left side of that column ($24$ and the number at the right end are at the positions of the bottom edge and the right edge of the board). In Step~3, the thick red frame is the pillar to be removed next, and the black dashed frame is the part of width $3$ by which the board is enlarged next. The red dashed frame is the other pillar described in Remark~\ref{en:rem:pillar} (the row of its top edge is $r=12$). In Step~4, the newly placed bricks are hatched. Since the place left by the removed pillar is also filled again, the hatching extends also inside the black dashed line of Step~4 (the right edge before enlarging). The picture for Step~5 is drawn at half scale.}
+\label{en:fig:ex}
+\end{figure}
+
+\begin{ENremark}[The number of placements in Example~\ref{en:ex:algo}, and the choice of pillar and of case]\label{en:rem:pillar}
+We count the number of placements for Example~\ref{en:ex:algo}. In this remark, rows and columns are counted in terms of the lengths after the division by $2$ in Step~1 ($2\times3$ bricks, a $24\times16$ board). Ranges of rows and columns are written including both ends, as in rows $18$--$23$. We have $a=2$, $b=3$, $c=6$.
+
+\textbf{Number of placements.} The base tiling $D$ of Step~3 consists of the $52$ bricks of a $24\times13$ board. Step~4 removes the pillar of $2$ bricks of type $\A$ in rows $18$--$23$ of the rightmost columns $11,12$ (the row of its top edge is $r=18$) and newly places $14$ bricks. The breakdown is: $3$ bricks of type $\B$ that fill width $3$ (columns $11$--$13$) to the right from the place left by the pillar, $2$ bricks of type $\A$ placed again at the new right edge (columns $14,15$), and $9$ bricks of type $\B$ that fill columns $13$--$15$ in rows $0$--$17$ above the pillar. Therefore the number of bricks is $52-2+14=64$, and the number of placements is $52+14=66$. Their difference $2$ is the number of bricks of the replaced pillar.
+
+\textbf{Choice of pillar.} The choice of the pillar to be replaced is not necessarily unique. The hypotheses of Lemma~\ref{en:lem:Eb} are $a\mid m$ and $m>c$, and in addition that there is a pillar of type $\A$ at the right edge and the row $r$ of its top edge is a multiple of $a$. Here $2\mid24$ and $24>6$, so the first two hold. The bricks of type $\A$ at the right edge of the base tiling are the $6$ bricks whose top edges are at rows $0, 9, 12, 15, 18, 21$. The one whose top edge is at row $0$ is not followed below by a brick of type $\A$, so it does not form a pillar. There are four places where $2$ bricks of type $\A$ follow each other vertically, namely those with top edge at rows $9, 12, 15, 18$, and among them, those whose row of the top edge is a multiple of $2$ are the two with $r=12$ and $r=18$. Replacing the pillar with $r=12$ also gives a fault-free tiling by $64$ bricks. The number of newly placed bricks is the same, $14$, so the number of placements is also $66$. However, the arrangement differs from that of Figure~\ref{en:fig:ex}. The procedure of Table~\ref{en:tab:algo} and \code{build} use the bottommost pillar ($r=(q-1)c$) when enlarging from the base tiling $D$.
+
+\textbf{Choice of case.} The result also changes depending on which case is chosen in Step~3. If $m,n$ are swapped, the board of Example~\ref{en:ex:algo} also falls under the second case of Table~\ref{en:tab:algo} (base tiling $E$). Choosing that case also gives a fault-free tiling by $64$ bricks, but the arrangement differs from that of Figure~\ref{en:fig:ex}, and the number of placements becomes $70$.
+
+The numbers of bricks, the breakdown, the rows of the top edges of the pillars, and the results when the pillar or the case is changed, as stated in this remark, have been proved as Lean theorems (Table~\ref{en:tab:corr}, Section~\ref{en:sec:checks}). The actual output of \code{build} and a figure that overlays it on the arrangement are given in \ref{en:sec:out}.
+\end{ENremark}
+
+\section{Comparison with prior work}\label{en:sec:compare}
+
+A fault-free rectangle in the sense of the literature is a board that has a fault-free tiling, or that tiling itself. When we quote the claims of a work in this section, we follow that work in the way of writing the size of a board ($5\times6$ and so on) and in the symbols ($p,q,r,s,t$ and so on). These are separate from the same letters of this paper and from the convention of writing the height first and the width second (Section~\ref{en:sec:intro}).
+
+\subsection{Graham's original paper}
+
+The theorem of Graham's original paper~\cite{en:Graham} (p.~125) states, under the assumptions that $pq>ab$ and that $a,b$ are coprime, a necessary and sufficient condition for the existence of a fault-free tiling of a $p\times q$ board by $a\times b$ bricks. Its three conditions are the same as \Gone--\Gthree{} if $(p,q)$ is written as $(m,n)$. The original paper sets apart a board that is a single brick by $pq>ab$, and this paper does so by separating (i). The treatment of $a=b=1$ is described in Remark~\ref{en:rem:one}. This theorem is also cited in the MathWorld article~\cite{en:MathWorld} and in the references~\cite{en:AP,en:AKR}.
+
+Table~\ref{en:tab:graham} summarizes the correspondence between the arguments of the original paper and the proof of this paper.
+
+\begin{table}[htbp]
+\centering\small
+\caption{The arguments of the original paper~\cite{en:Graham} and the proof of this paper.}\label{en:tab:graham}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{27mm}>{\raggedright\arraybackslash}p{65mm}>{\raggedright\arraybackslash}p{57mm}@{}}
+\toprule
+ & Original paper & This paper\\
+\midrule
+Necessity of \Gone & Suggests a method of coloring periodically with $ab$ colors (p.~125) & Assign weights to the cells and take the sum (Proposition~\ref{en:prop:G1})\\
+\addlinespace
+Necessity of \Gtwo & For $1\times2$, in the cases where the shorter side is $2$ and $3$, a case analysis that places bricks in order from the edge. For the case where the shorter side is $4$, it only says that it is similar (pp.~122--123). For the general case, only the explanation that it is a condition guaranteeing freedom in the placement & Compare with $ab$ the widths of the two types touching the top edge (Lemma~\ref{en:lem:band}, Proposition~\ref{en:prop:G2})\\
+\addlinespace
+Necessity of \Gthree & The argument of Golomb and Jewett (p.~123) & The same argument (Proposition~\ref{en:prop:G3})\\
+\addlinespace
+Restatement of \Gtwo & Remarks that it is equivalent to $n-ab$ being expressible as $ax+by$ with positive integers $x,y$ in at least one way (pp.~125--126) & A proof is given (Lemma~\ref{en:lem:rep})\\
+\addlinespace
+Sufficiency & For $1\times2$, starts from $5\times6$, $5\times8$, $6\times8$ and enlarges by attaching a frame around the board$^{*}$ (p.~124, Fig.~8 of the original paper). For the general case, it only says that it can be done by a similar construction (p.~125) & Start from the base tilings and enlarge one side at a time by replacing the pillar at the right edge (Sections~\ref{en:sec:tools}--\ref{en:sec:one})\\
+\addlinespace
+Non-coprime case & States that one may change the unit and assume coprimality (p.~124) & A proof is given (Proposition~\ref{en:prop:gcd}, Theorem~\ref{en:thm:general})\\
+\bottomrule
+\end{tabular}
+
+\smallskip
+\parbox{152mm}{\footnotesize ${}^{*}$ The original paper states that a tiling of $p\times q$ can be enlarged to $(p+2r+2)\times(q+s+2)$ for arbitrary positive integers $r,s$. Read literally, this needs a condition on parity; for example, the $9\times9$ board, which should be obtained from $5\times6$ with $r=s=1$, has no tiling because its area is odd. It is also conceivable that $q+s+2$ is a misprint for $q+2s+2$. This does not affect the conclusion of the theorem.}
+\end{table}
+
+\subsection{\texorpdfstring{Precedents for the $1\times2$ case}{Precedents for the 1×2 case}}\label{en:sec:golomb}
+
+The criterion for the $1\times2$ case (the area is even, both sides are at least $5$, and the board is not $6\times6$) is also stated in Chapter~2 of the second edition~\cite{en:Golomb2} of Golomb's book. According to a summary of Chapter~2 (see the entry in the References), the impossibility of $6\times6$ is shown from the fact that, for every line, the number of bricks crossing it is even, and the proof of Proposition~\ref{en:prop:G3} is the same argument as this. Also, a method is described of enlarging one side by $2$ by adding horizontally placed bricks next to the horizontally placed bricks at the right edge, moving the vertically placed bricks outward, and filling the gaps with horizontally placed bricks. The operation of Lemma~\ref{en:lem:Eb} with $a=1$, $b=2$ is almost the same as this, except that it moves only one vertically placed brick. Theorem~2 of the Taiwanese project~\cite{en:TwsfHigh} (Section~\ref{en:sec:twsf}) derives two inequalities from a lower bound on, and the parity of, the number of bricks crossing a line. If $m,n$ are both even, then $(m-4)(n-4)\ge8$; if $m$ is odd and $n$ is even, then $(m-3)(n-4)\ge4$. Apart from a board that is a single brick, the impossibility of $6\times6$ and the fact that both sides are at least $5$ follow together, in one step, from these two inequalities.
+
+Dettling and Goetzinger~\cite{en:DettlingGoetzinger}, with the aim of supplying the proof of sufficiency that Graham omitted, enlarge the board one side at a time, for $1\times2$ bricks, starting from the $6\times5$ board. Their way of enlarging inserts bricks along a polygonal line running across the board, and differs from the replacement of pillars.
+
+The problem itself is older. According to Atkinson and Lunnon~\cite{en:AtkinsonLunnon} and Turner~\cite{en:Turner}, the idea of a fault-free rectangle is attributed, in Golomb's book, to R.~I.~Jewett. According to Turner, the first edition of Golomb's book, of 1965~\cite{en:Golomb}, contains a proof that $5\times6$ is the smallest and that $6\times6$ is impossible. Chapter~13 of Gardner's book~\cite{en:Gardner} has ``fault-free rectangles'' in its title. For Golomb's first edition and Gardner's book, we have not checked whether the whole criterion is stated.
+
+\subsection{The results of Robinson and Scherer}\label{en:sec:robinson}
+
+Of Robinson's paper~\cite{en:Robinson}, we could consult only the first two pages (pp.~372--373). What follows is a comparison within that range. Robinson gives, in the case where $a,b$ are coprime and $a,b\ge2$, all the boards that have a fault-free tiling, and states that the $3ab\times(ab+a+b)$ board is of minimum area. That the $3b\times(2b+1)$ board is of minimum area in the $1\times b$ case is presented as a result of Scherer~\cite{en:Scherer}. The minimum area in Corollary~\ref{en:cor:minimal} agrees with these two. That the board of minimum area is unique up to transposition is not written in the range that we could consult.
+
+For necessity, Robinson's Lemma~1 has the same content as Lemma~\ref{en:lem:band}, and the idea of the proof is also the same. In the lemma of this paper, we state explicitly that a board that is a single brick is excluded, include the case $a=1$, and write the proof in the form of an induction. Lemma~2, which says that a board of width $2ab$ has no fault-free tiling, corresponds to Proposition~\ref{en:prop:G2} combined with Lemma~\ref{en:lem:bound}~(2). Lemma~3 states that if the total width of the bricks of the same orientation touching the top edge is not a multiple of $ab$, then the height of the board is a multiple of the height of those bricks. \Gone{} for fault-free tilings can be derived from this. The proof of Lemma~3, as far as can be seen from the initial part that we could consult, is an induction that chooses, in order from the top, sets of bricks of the same orientation whose top edges are aligned, and differs from the proof of Proposition~\ref{en:prop:G1}.
+
+As for sufficiency, the construction in the general case cannot be compared. However, Robinson's Fig.~1 (a tiling by $2\times3$ bricks, $33$ in number, of a board of width $18$ and height $11$), in the arrangement read off from the figure, has $26$ of its $33$ bricks in the same positions as the base tiling $D$ of the same size (Figure~\ref{en:fig:D} (a)) transposed and rotated by 180 degrees. The remaining $7$ bricks fit inside a single rectangle of width $7$ and height $6$, and if the inside of that rectangle is reflected left to right, the whole agrees.
+
+\subsection{The Taiwanese science-fair project}\label{en:sec:twsf}
+
+The Taiwanese project~\cite{en:TwsfHigh} (Section~\ref{en:sec:source}) is an entry in the 54th Primary and Secondary School Science Fair of Taiwan. There is also a project on the same subject~\cite{en:TwsfElem} in the elementary school division of 2011. The Taiwanese project states that Graham's paper does not explain the reasons for the conditions, and says that it gives a proof of them. It states the divisibility condition, the smallest boards, and the way of enlarging boards, in the order of $1\times2$ bricks (Theorems~1--3), $1\times b$ bricks (Theorems~4--6), and $a\times b$ bricks for coprime $2\le a<b$ (Theorems~7--10). The description in this section is based on a Japanese translation of the full text and on the result of writing the numbered claims in Lean and checking them (the circumstances are described in the Notes).
+
+The conclusion in the $a\times b$ case is as follows. A fault-free tiling exists if and only if each of $a$ and $b$ divides $m$ or $n$, and both $m$ and $n$ can be written as $ab+sa+tb$ with positive integers $s,t$ (Conclusion~12; necessity is by Theorem~7 and Lemma~9, and sufficiency by Theorem~10). The second condition is the same as \Gtwo{} by Lemma~\ref{en:lem:rep}. A board that is a single brick is not excluded in the wording, but is excluded in the argument. If the project's ``rectangle without a through line'' (a fault-free tiling in this paper) is read as one consisting of at least two bricks, then Theorem~10 and Conclusion~12 hold as worded. The non-coprime case is not treated.
+
+\textbf{Necessity.} The divisibility condition is shown, in the $1\times b$ case, by giving the cells numbers that increase by $1$ both when moving to the right and when moving down, and comparing the numbers of cells for each remainder modulo $b$ (Theorem~4). In the $a\times b$ case, it is derived from the fact that the same conclusion can be used for $b$ if the bricks are divided into $1\times b$ pieces, and for $a$ if they are divided into $a\times1$ pieces (Theorem~7). The tools differ from those of the proof by weights of Proposition~\ref{en:prop:G1}. For the necessity of \Gtwo{} (Lemmas~5 and~9), the project considers the number $x$ of horizontally placed bricks and the number $y$ of vertically placed bricks touching the left edge of the board, and shows that a fault arises if $x\le b$ and $y\le a$. In that a fault arises if the lengths occupied by the two orientations are both at most $ab$, the idea is the same as that of Lemma~\ref{en:lem:band}. However, the proof in the project is an explanation by figures, and the reason why the bricks at the left edge may be considered as gathered in one place for each orientation is not written.
+
+\textbf{The smallest boards.} Theorem~5 states that, for $1\times b$ bricks, the smallest boards are $(2b+1)\times3b$ and its transpose. Theorem~8 gives, for $a\times b$ bricks, the minimum values of both sides in two cases. In the case where neither $a$ nor $b$ divides $m$ and both divide $n$, we have $m\ge ab+a+b$ and $n\ge3ab$. In the case where $a\mid m$ and $b\mid n$, we have $m\ge2ab+a$ and $n\ge2ab+b$. In both cases, it shows by figures a tiling of the board for which equality holds. These correspond to Lemma~\ref{en:lem:bound} and to the sizes of the boards in the smallest cases of the base tilings $D$, $E$.
+
+The project does not compare the areas of the two cases. However, if $a,b\ge2$ then $(2ab+a)(2ab+b)>3ab(ab+a+b)$, so the fact that the boards of minimum area are only $3ab\times(ab+a+b)$ and its transpose follows immediately from Theorem~8 and the divisibility condition. This derivation was also checked in Lean. Therefore the content of Corollary~\ref{en:cor:minimal}, including the fact that the smallest board is unique up to transposition, can be read off from Theorems~5 and~8 of this project.
+
+\textbf{Sufficiency.} The project gives by figures the tilings of the smallest boards of the two cases above (Lemmas~8 and~10), and enlarges them vertically and horizontally by inserting sets of bricks along a staircase-shaped line that runs through them (Lemmas~11--14). What is obtained in this way are tilings of the boards of the two families $(ab+a+b+sa+tb)\times(3+k)ab$ and $(2ab+a+sa)\times(2ab+b+tb)$, for nonnegative integers $k,s,t$. We defined in Lean, for general $a,b$, the arrangements exactly as in the figures of the translation, and checked, for all coprime $2\le a<b$, that both are fault-free tilings and that Theorem~10 follows from these two families and transposes alone. That is, the arrangements read off from the figures of the translation, rewritten for general $a,b$, are fault-free tilings. The construction by figures in the project is, on this reading, correct in the general case as well.
+
+This construction differs from that of this paper. The sizes of the boards taken as the starting points are the same as in the smallest cases of the base tilings $D$, $E$, but, when compared for $2\times3$ bricks, the arrangements of the bricks do not agree. The way of enlarging also differs. This paper first matches the height and the remainder of the width by means of the variables of the base tilings, and then increases the width by $b$ at a time by replacing the pillar at the right edge (Lemma~\ref{en:lem:Eb}). The two families of the project give the tiling of the target board directly by formulas, so in the case $a\ge2$ a tiling can be made without replacing pillars.
+
+\textbf{Places that do not hold as worded.} The project has six places that do not hold as worded. Five are places where conditions or exceptions are missing in summary sentences, a table, and the abstract, and one is Theorem~6. None affects the conclusion in the $a\times b$ case (Conclusion~12), and most of the missing conditions and exceptions are stated elsewhere in the project. We list them, each with a counterexample in parentheses (the sizes of the boards follow the project's way of writing).
+\begin{enumerate}[label=\textup{(\arabic*)},itemsep=0pt,topsep=2pt]
+\item The summary, for $1\times2$ bricks, of the boards with both sides even does not include the boards with height and width exchanged ($8\times6$).
+\item Theorem~6 lacks the exception $b=2$ ($6\times6$ cannot be made from $5\times6$).
+\item The summary for $1\times b$ lacks the exception $6\times6$ for $b=2$ and the boards with height and width exchanged ($9\times7$ for $b=3$).
+\item The row for $1\times b$ in the table of comparison with the literature lacks the condition $n\ge3b$ ($7\times3$ for $b=3$).
+\item The first sentence of the summary for $a\times b$ lacks the divisibility condition ($11\times11$ for $2\times3$).
+\item The abstract lacks the exception for $1\times2$ ($6\times6$).
+\end{enumerate}
+The Lean theorems for each counterexample and each corrected form, the Lean theorems for each claim, and the record of the checks are in \code{README.md} of the Lean package \code{twsf_030407_lean} (accompanying material; Section~\ref{en:sec:checks}).
+
+\subsection{The conditions of this paper and known facts}\label{en:sec:known}
+
+\textbf{The case with faults allowed.} When $a,b$ are coprime, a necessary and sufficient condition for an $m\times n$ board to be tileable by $a\times b$ bricks (faults being allowed) is that \Gone{} holds and that both $m$ and $n$ can be written as $ax+by$ with nonnegative integers $x,y$. This criterion is in the corollary to Theorem~5 of Klarner's paper~\cite[p.~113]{en:Klarner}, and it is also often cited together with the name of de Bruijn~\cite{en:ArdilaStanley,en:BowerMichael}.
+
+The proof is short. Necessity follows from Proposition~\ref{en:prop:G1} and from equation~\eqref{en:eq:row} and its transpose. For sufficiency, transposing if necessary, it suffices, if $ab\mid m$, to write $n=ax+by$ and put a grid of bricks of type $\A$ and a grid of bricks of type $\B$ side by side horizontally, and, if $a\mid m$ and $b\mid n$, to fill the whole board with a grid of bricks of type $\B$.
+
+A tiling obtained in this way consists of one or two grids placed side by side, so it necessarily has a fault if there are at least two bricks. That is, a board that can be tiled by at least two bricks always has a tiling with a fault (in the non-coprime case too, it suffices to divide by the greatest common divisor as in the proof of Proposition~\ref{en:prop:gcd}). Bower and Michael~\cite{en:BowerMichael} treat the problem of tiling a box using bricks of two different sizes without changing their orientations. The criterion above is a special case of it.
+
+The question that Graham's theorem answers is: when is it also possible to have no fault? Compared with the criterion above, the second condition is strengthened to \Gtwo, which says that there are at least two solutions in positive integers, and the exception \Gthree{} is added (a board that is a single brick is treated separately).
+
+\textbf{Precedents for \Gone.} The fact stated after Proposition~\ref{en:prop:G1}, about partitions into rectangles one side of which is a multiple of $d$, corresponds to a special case of the following theorem, namely the case in which all the rectangles are aligned with the unit squares: ``if every small rectangle has at least one side of integer length, then the large rectangle formed by arranging them also has at least one side of integer length''. Wagon~\cite{en:Wagon} collects 14 proofs of this theorem. A proof that uses the same weights as the proof of Proposition~\ref{en:prop:G1} is in the paper of Bower and Michael~\cite[Section~3]{en:BowerMichael}. There, a charge of $+1$ is placed on the cells of the rows whose row number has remainder $1$ when divided by a certain number, a charge of $-1$ on the cells of the rows with remainder $0$, and the other cells are given $0$. Whereas the proof of this paper uses the product of the weights of the rows and of the columns, Bower and Michael use charges in one direction only.
+
+Theorem~1 of de Bruijn's paper~\cite{en:deBruijn} states, for boxes of arbitrary dimension, that each side length of the brick divides at least one of the sides of the box, and its proof assigns a root of unity (a root of $1$) to each cell and takes the sum. Necessary conditions that include \Gone{} are also in Kelly~\cite{en:Kelly} and Klarner~\cite[Theorem~5 and its corollary]{en:Klarner}.
+
+\textbf{\Gtwo{} and the number of solutions.} The fact stated in Remark~\ref{en:rem:big}, that the largest length that does not have at least two solutions in positive integers is $2ab$, corresponds to a restatement, for the case of solutions in positive integers, of a known fact about the number of solutions of $ax+by=n$ in nonnegative integers (the case $k=1$ of Theorem~3 of Beck and Robins~\cite{en:BeckRobins}). By the same restatement, the case $k=2$ of Theorem~4 corresponds to the fact that the smallest length that has at least two solutions in positive integers is $ab+a+b$ (Lemma~\ref{en:lem:bound}~(1)). The theorem numbers follow the arXiv version.
+
+\subsection{Related research}\label{en:sec:others}
+
+\textbf{Domino tilings.} For $1\times2$ bricks (dominoes), there is research other than what is described in Section~\ref{en:sec:golomb}. Atkinson and Lunnon~\cite{en:AtkinsonLunnon}, according to the title, treat the regular ones among fault-free rectangles. Montelius~\cite{en:Montelius} determines whether fault-free tilings exist for boards that are a cylinder, a torus, and a M\"obius strip.
+
+\textbf{Results on the further problems.} For the further problems that Graham listed (see the section ``Concluding remarks'' of this paper), there are partial results, except for the case of three or more dimensions (for three or more dimensions, we have not found a result that can be cited). On the number of tilings, the number of fault-free domino tilings of the $2n\times2n$ board is listed in a sequence due to Knuth~\cite{en:OEIS} ($0$ for $6\times6$, and $25506$ for $8\times8$). For $1\times k$ bricks, Aggarwal and Ram~\cite{en:AggarwalRam} use tilings with no vertical fault (horizontal lines are not considered) to find the generating functions of the number of tilings of rectangles of small width. A paper on the same subject~\cite{en:AKR} uses the necessity of \Gtwo{} of Graham's theorem in the case $a=1$. For bricks of two different sizes, there is the result of Alabi and Dresden~\cite{en:AlabiDresden} for the case that uses squares and dominoes. For L-shaped trominoes, Aanjaneya and Pal~\cite{en:AP} investigate the existence and the number of fault-free tilings, and also show an upper bound for the minimum number of pieces crossing a line. The latter is related to the problem that requires every line to be crossed by at least two pieces.
+
+\textbf{Formalization of tilings.} There are a proof in Isabelle~\cite{en:Paulson} and a proof in Lean~\cite{en:Avigad} that a chessboard with two opposite corners removed cannot be tiled by dominoes, and a formalization by Nipkow and Paulson~\cite{en:FunWithTilings} that includes the proof in Isabelle. An automatic formalization in Lean, by AI, of a textbook on algebraic combinatorics~\cite{en:Blueprint,en:Gloeckle} contains a classification of the tilings of rectangles of height $3$ by dominoes that have no vertical fault (horizontal lines are not considered, so this differs from the definition of this paper). Raychev~\cite{en:Raychev} verifies in Lean~4 a classification of whether certain kinds of polyominoes can tile rectangles, the plane, and so on. Of these, the references~\cite{en:Avigad,en:Blueprint,en:Gloeckle,en:Raychev} are documents on authors' pages, websites, and preprints, and are not peer-reviewed publications.
+
+\section{Formalization in Lean 4}\label{en:sec:lean}
+
+\subsection{Definitions and main theorems}\label{en:sec:defs}
+
+We formalized the theorems of this paper using Lean~4~\cite{en:Lean4} (version 4.37.0) and the mathematics library Mathlib~\cite{en:Mathlib} (v4.37.0). The main body of the Lean code of this paper consists of 22 files and about 5400 lines, and uses nothing other than Mathlib. Below, we call it the \textbf{library}.
+
+The following definitions, together with \code{HasNontrivialTiling}, which is shown along with the statement of Corollary~\ref{en:cor:minimal}, are all the definitions that determine the meaning of Theorems~\ref{en:thm:main} and~\ref{en:thm:general} and Corollaries~\ref{en:cor:nontrivial} and~\ref{en:cor:minimal} (we omitted the comments and the auxiliary declarations for deciding equalities and conditions by computation; they do not affect the meaning of the theorems). For everything else, we use the standard definitions of Lean and Mathlib. In the lemmas and propositions of Table~\ref{en:tab:corr}, auxiliary definitions such as \code{fill} (a grid) and \code{rowSet} (the bricks that meet a given row) also appear in addition to these.
+
+Note that this version of Mathlib has a general definition (\code{Mathlib.Combinatorics.}\allowbreak\code{Tiling.Tile}) of an individual tile, but does not yet have a definition of a tiling itself. Therefore, in this paper we used our own definition, adapted to finite boards.
+
+In the code below, \code{ℕ} denotes the set of all natural numbers (including $0$), \code{Finset} a finite set, \code{range m} the set of all natural numbers that are at least $0$ and less than $m$, \code{Ico x y} the set of all natural numbers that are at least $x$ and less than $y$, \code{×ˢ} the Cartesian product of two finite sets (the set of all pairs), \code{∃!} ``there exists exactly one'', and \code{∣} ``divides''. For each box of code, we give an outline of its contents before it.
+
+\gist[12]{This fixes how cells, boards and bricks are represented in Lean. A cell \code{Cell} is a pair of natural numbers (row, column), and the board \code{board m n} is the set of all cells whose row is less than $m$ and whose column is less than $n$. A brick \code{Brick} is the triple \code{(row, col, rot)} consisting of the row \code{row} and the column \code{col} of its top-left cell and its orientation \code{rot}.}
+\begin{lean}[samepage=true]
+abbrev Cell := ℕ × ℕ
+
+def board (m n : ℕ) : Finset Cell :=
+  Finset.range m ×ˢ Finset.range n
+
+structure Brick where
+  row : ℕ
+  col : ℕ
+  rot : Bool
+\end{lean}
+
+\gist[11]{This fixes the size of a brick and the cells it covers. The vertical length \code{height} is $b$ for type $\A$ (\code{rot = true}) and $a$ for type $\B$, and the horizontal length \code{width} is the other way round. \code{cells} is the set of all cells that the brick covers; it is the rectangle that extends from row \code{row} by the vertical length and from column \code{col} by the horizontal length.}
+\begin{lean}[samepage=true]
+def Brick.height (a b : ℕ) (β : Brick) : ℕ := if β.rot then b else a
+
+def Brick.width (a b : ℕ) (β : Brick) : ℕ := if β.rot then a else b
+
+def Brick.cells (a b : ℕ) (β : Brick) : Finset Cell :=
+  Finset.Ico β.row (β.row + β.height a b) ×ˢ
+    Finset.Ico β.col (β.col + β.width a b)
+\end{lean}
+
+\gist[6]{This is Definition~\ref{en:def:tiling} (1). The first condition expresses that no brick extends beyond the board, and the second condition expresses that every cell of the board is covered by exactly one brick.}
+\begin{lean}[samepage=true]
+def IsTiling (a b m n : ℕ) (T : Finset Brick) : Prop :=
+  (∀ β ∈ T, β.cells a b ⊆ board m n) ∧
+  (∀ c ∈ board m n, ∃! β, β ∈ T ∧ c ∈ β.cells a b)
+\end{lean}
+
+\gist[7]{This is Definition~\ref{en:def:tiling} (2). \code{CrossesV} and \code{CrossesH} express that a brick crosses the vertical line $k$ and the horizontal line $k$, respectively.}
+\begin{lean}[samepage=true]
+def Brick.CrossesV (a b : ℕ) (β : Brick) (k : ℕ) : Prop :=
+  β.col < k ∧ k < β.col + β.width a b
+
+def Brick.CrossesH (a b : ℕ) (β : Brick) (k : ℕ) : Prop :=
+  β.row < k ∧ k < β.row + β.height a b
+\end{lean}
+
+\gist[11]{This corresponds to Definition~\ref{en:def:tiling} (3). \code{FaultFree} expresses that, for every vertical line ($0<k<n$) and for every horizontal line ($0<k<m$) in the interior of the board, $T$ contains a brick that crosses it. However, \code{FaultFree} does not include the condition that $T$ is a tiling. That it is a tiling is required separately inside \code{HasFaultFreeTiling}. \code{HasFaultFreeTiling} expresses that a fault-free tiling exists.}
+\begin{lean}[samepage=true]
+def FaultFree (a b m n : ℕ) (T : Finset Brick) : Prop :=
+  (∀ k, 0 < k → k < n → ∃ β ∈ T, β.CrossesV a b k) ∧
+  (∀ k, 0 < k → k < m → ∃ β ∈ T, β.CrossesH a b k)
+
+def HasFaultFreeTiling (a b m n : ℕ) : Prop :=
+  ∃ T : Finset Brick, IsTiling a b m n T ∧ FaultFree a b m n T
+\end{lean}
+
+\gist[17]{These are the conditions of the theorems. \code{TwoPosReps a b n} expresses that $ax+by=n$ has at least two solutions $(x,y)$ in positive integers. \code{GrahamCondition} is \Gone{} (the two expressions in the first line of the body of the definition), \Gtwo{} (the two expressions in the second line) and \Gthree{} (the negation in the third line) joined by ``and''. \code{GeneralCondition} is the same with that \Gthree{} replaced by (G3$'$).}
+\begin{lean}[samepage=true]
+def TwoPosReps (a b n : ℕ) : Prop :=
+  ∃ x₁ y₁ x₂ y₂ : ℕ, 0 < x₁ ∧ 0 < y₁ ∧ 0 < x₂ ∧ 0 < y₂ ∧
+    (x₁ ≠ x₂ ∨ y₁ ≠ y₂) ∧ a * x₁ + b * y₁ = n ∧ a * x₂ + b * y₂ = n
+
+def GrahamCondition (a b m n : ℕ) : Prop :=
+  (a ∣ m ∨ a ∣ n) ∧ (b ∣ m ∨ b ∣ n) ∧
+  TwoPosReps a b m ∧ TwoPosReps a b n ∧
+  ¬(((a = 1 ∧ b = 2) ∨ (a = 2 ∧ b = 1)) ∧ m = 6 ∧ n = 6)
+
+def GeneralCondition (a b m n : ℕ) : Prop :=
+  (a ∣ m ∨ a ∣ n) ∧ (b ∣ m ∨ b ∣ n) ∧
+  TwoPosReps a b m ∧ TwoPosReps a b n ∧
+  ¬((b = 2 * a ∧ m = 6 * a ∧ n = 6 * a) ∨
+    (a = 2 * b ∧ m = 6 * b ∧ n = 6 * b))
+\end{lean}
+
+\noindent
+When $a=b$, the two types were regarded as the same placement in Section~\ref{en:sec:prelim}, but in Lean they are distinct elements with different orientations. This does not affect whether a tiling exists.
+
+\Needspace*{10\baselineskip}
+Theorem~\ref{en:thm:main}, Corollary~\ref{en:cor:nontrivial}, Theorem~\ref{en:thm:general} and Corollary~\ref{en:cor:minimal} are proved in the following four forms. In every theorem, $a,b,m,n$ are variables ranging over the natural numbers, and the theorem states that its assertion holds for all of their values (in the source, they are declared before the theorems, as in \code{variable {a b m n : ℕ}}).
+
+\gist[9]{This is Theorem~\ref{en:thm:main}. The first two terms of the right-hand side correspond to (i), and \code{GrahamCondition} corresponds to (ii). \code{Nat.Coprime a b} expresses that $a,b$ are coprime. \code{(ha : 0 < a)} means ``assume $0<a$, and call this assumption \code{ha}''.}
+\begin{lean}[samepage=true]
+theorem hasFaultFreeTiling_iff (ha : 0 < a) (hb : 0 < b)
+    (hab : Nat.Coprime a b) (hne : a ≠ b) (hm : 0 < m) (hn : 0 < n) :
+    HasFaultFreeTiling a b m n ↔
+      (m = a ∧ n = b) ∨ (m = b ∧ n = a) ∨ GrahamCondition a b m n
+\end{lean}
+
+\gist[8]{This is Corollary~\ref{en:cor:nontrivial}. The left-hand side expresses that there exists a fault-free tiling by at least two bricks (\code{2 ≤ T.card}). We do not assume that $m,n$ are positive. This is because $m,n$ are positive whenever either side holds.}
+\begin{lean}[samepage=true]
+theorem exists_nontrivial_faultFree_iff (ha : 0 < a) (hb : 0 < b)
+    (hab : Nat.Coprime a b) (hne : a ≠ b) :
+    (∃ T : Finset Brick, IsTiling a b m n T ∧ FaultFree a b m n T ∧
+      2 ≤ T.card) ↔ GrahamCondition a b m n
+\end{lean}
+
+\gist[8]{This is Theorem~\ref{en:thm:general}. (1) and (2) are combined into a single statement. When $a=b$, the third term of the right-hand side is false and the first two both become $m=n=a$, so it agrees with (2).}
+\begin{lean}[samepage=true]
+theorem hasFaultFreeTiling_iff_all (ha : 0 < a) (hb : 0 < b)
+    (hm : 0 < m) (hn : 0 < n) :
+    HasFaultFreeTiling a b m n ↔
+      (m = a ∧ n = b) ∨ (m = b ∧ n = a) ∨
+        (a ≠ b ∧ GeneralCondition a b m n)
+\end{lean}
+
+\gist[15]{This is Corollary~\ref{en:cor:minimal}. \code{HasNontrivialTiling} expresses that there exists a fault-free tiling by at least two bricks. The left-hand side of the theorem expresses that the $m\times n$ board has such a tiling and that its area $mn$ is the minimum among such boards. The right-hand side expresses that the board is $3ab\times(ab+a+b)$ or its transpose. Here too, we do not assume that $m,n$ are positive.}
+\begin{lean}[samepage=true]
+def HasNontrivialTiling (a b m n : ℕ) : Prop :=
+  ∃ T : Finset Brick, IsTiling a b m n T ∧ FaultFree a b m n T ∧
+    2 ≤ T.card
+
+theorem minimal_board_iff (ha : 0 < a) (hb : 0 < b)
+    (hab : Nat.Coprime a b) (hne : a ≠ b) :
+    (HasNontrivialTiling a b m n ∧
+      ∀ m' n', HasNontrivialTiling a b m' n' → m * n ≤ m' * n') ↔
+      (m = 3 * (a * b) ∧ n = a * b + a + b) ∨
+      (m = a * b + a + b ∧ n = 3 * (a * b))
+\end{lean}
+
+\subsection{Correspondence with the proofs of this paper}\label{en:sec:lean-corr}
+
+All the numbered theorems, propositions, lemmas and corollaries were proved as Lean theorems. For the examples and remarks, we proved the main claims. Among the unnumbered claims, those stated with a proof in this paper, the properties of the arrangements drawn in the figures, and the mathematical facts stated in Section~\ref{en:sec:compare} as relations to prior work were also proved in Lean. The correspondence with the numbered claims is shown in Table~\ref{en:tab:corr} of \ref{en:sec:corr}. The list of the theorems for the unnumbered claims, the formulas and the arrangements in the figures is in \code{unnumbered_claims.md} of the accompanying material (Section~\ref{en:sec:checks}). The treatment of the claims of Remark~\ref{en:rem:pillar} is described in Section~\ref{en:sec:checks}. What we did not prove in Lean is mainly the results that are only quoted from the literature (the theorem of Bower and Michael itself, the theorem on rectangles whose side lengths are real numbers, the counts listed in Section~\ref{en:sec:others}, and so on) and the things that we stated were verified by comparison or by computation (the numbers in Figure~\ref{en:fig:overlay}, the exhaustive search of \ref{en:sec:num}, and so on). What is stated as a supplementary comment inside a proof (such as the sentence in the proof of Lemma~\ref{en:lem:D} that a fault arises when $q=2$) has no corresponding theorem either. The sentence about $11\times11$ in Example~\ref{en:ex:1212} is not included in the formalization of this paper, but the same fact is proved in the formalization of the Taiwanese science-fair project.
+
+The line of the proof is almost the same as in this paper. The differences are mainly the following.
+\begin{itemize}
+\item In Lemmas~\ref{en:lem:D}, \ref{en:lem:E} and~\ref{en:lem:F}, the fact that the board is covered without overlap was shown not by dividing the board into ranges of rows, but by showing that the rectangles are pairwise disjoint and that together they equal the board.
+\item In Proposition~\ref{en:prop:G3}, this paper counts the cells on one side of a line and shows that the number of bricks crossing the line is even. In Lean, from the fact that the number of bricks of type $\A$ is even in every row, we show, in order from the top row, that the number of bricks of type $\A$ whose top edge is in row $i$ is even.
+\item Corollary~\ref{en:cor:nontrivial} was derived directly from necessity and sufficiency, without going through Theorem~\ref{en:thm:main}.
+\end{itemize}
+\noindent
+The statements of Robinson's Lemma~2 and Lemma~3 described in Section~\ref{en:sec:robinson} were also made into Lean theorems. Their proofs are derived from the propositions of this paper (Lemma~3 from \Gone{} and equation~\eqref{en:eq:row}), and do not follow Robinson's proofs.
+
+There are two things that are easy to omit in a proof on paper but could not be omitted in Lean: that the line passes through the interior of the grid, and that, even after a pillar is replaced, the pillar to be used next remains. In the proofs of Sections~\ref{en:sec:tools} to~\ref{en:sec:one} of this paper, we stated these explicitly.
+
+The procedure for constructing a tiling (Section~\ref{en:sec:algo}) was written as a computable function \code{build}. If a fault-free tiling exists, \code{build a b m n} returns the pair of one such tiling and the number of placements (as defined in Section~\ref{en:sec:algo}; transposition and scaling are not counted), and otherwise it returns \code{none}. Computing \code{build 4 6 48 32} inside Lean for Example~\ref{en:ex:algo} yields the arrangement of Figure~\ref{en:fig:ex} and the number of placements $66$ (theorem \code{build_four_six_48_32}). The difference between the number of placements and the number of bricks $64$ was explained in Remark~\ref{en:rem:pillar}. The correctness of \code{build} was proved as the following two theorems.
+
+\gist[13]{This is the correctness of the procedure. \code{Layout} denotes a pair of a tiling and a number of placements. Both theorems assume that $a,b,m,n$ are positive. \code{build_isSome_iff} states that \code{build a b m n} returning an answer (\code{isSome}) is equivalent to the existence of a fault-free tiling. \code{build_spec} states that, for a returned answer $S$, \code{S.1} is a fault-free tiling, and the number of placements \code{S.2} is at least the number of bricks \code{S.1.card} and is less than $3/2$ times the number of bricks (\code{2 * S.2 < 3 * S.1.card}).}
+\begin{lean}[samepage=true]
+theorem build_isSome_iff (ha : 0 < a) (hb : 0 < b)
+    (hm : 0 < m) (hn : 0 < n) :
+    (build a b m n).isSome = true ↔ HasFaultFreeTiling a b m n
+
+theorem build_spec (ha : 0 < a) (hb : 0 < b)
+    (hm : 0 < m) (hn : 0 < n) {S : Layout}
+    (h : build a b m n = some S) :
+    IsTiling a b m n S.1 ∧ FaultFree a b m n S.1 ∧
+      S.1.card ≤ S.2 ∧ 2 * S.2 < 3 * S.1.card
+\end{lean}
+
+\noindent
+The finer estimate of Section~\ref{en:sec:algo} (the number of placements is less than $1+a/(2b+1)$ times the number of bricks) was proved as a separate theorem \code{build_cost}.
+
+\Needspace*{3\baselineskip}
+\subsection{Checks}\label{en:sec:checks}
+
+The records of the procedures, the counts and the ranges of the checks are in the following accompanying material. The accompanying material, together with the Lean source and the checking programs, is available on GitHub (\url{https://github.com/platinum-1768-3/FaultFree-Tiling}). The top-level \code{README.md} explains how to redo the checks. The other documents are in Japanese.
+\begin{itemize}
+\item \code{README.md} in the folder of this paper: how to run the checking programs, and the ranges and the counts that were examined.
+\item \code{unnumbered_claims.md}: the correspondence between the unnumbered claims, the formulas and the arrangements in the figures on the one hand and the Lean theorems on the other.
+\item \code{README.md} of the Lean package \code{brick_faultfree_lean}: the list of theorems, and the records of the build and of the axiom check.
+\item \code{README.md} of the Lean package \code{twsf_030407_lean}, which formalizes the Taiwanese science-fair project: the Lean theorems for each claim of the science-fair project, the counterexamples, and the records of the checks.
+\end{itemize}
+
+The checks that were carried out are as follows.
+\begin{itemize}
+\item The build of the whole library (that is, having Lean check all the proofs) succeeded. We use neither \code{sorry} (which marks an omitted proof), nor axioms of our own, nor \code{native_decide} (which trusts the compiler).
+\item We confirmed with \code{AxiomCheck.lean} that every declaration of the library (that is, a definition or a theorem; this includes the auxiliary ones that Lean generates automatically) depends on nothing other than the three axioms \code{propext}, \code{Classical.choice}, \code{Quot.sound} that are used as standard in Lean and Mathlib. We also confirmed that, when an axiom or \code{sorry} is added on purpose, this check finds it and raises an error.
+\item We had the compiled declarations of the library checked once more by the Lean kernel (a small program that makes the final decision on whether a proof is correct), using \code{leanchecker}, which comes with Lean, and found no problem.
+\item The six theorems behind Remark~\ref{en:rem:pillar} are in the library file \code{PillarChoice.lean} and are covered by the three checks above (the build of the whole, \code{AxiomCheck.lean}, \code{leanchecker}). \code{EvalExample.lean}, which displays the output of \ref{en:sec:out}, is outside the library but is part of the build of the whole. It only displays values of \code{build} and has no theorem.
+\item We wrote the definitions and theorems quoted in Section~\ref{en:sec:lean}, with the same wording, in a separate file \code{StatementCheck.lean} (for the structure \code{Brick}, we confirmed that its fields are as quoted), and had Lean confirm that the definitions coincide with the original ones and that the theorems can be derived from the original theorems. If an original theorem has an assumption that is not visible in the quotation, this finds it.
+\item We verified, by a program that compares them, that the code quoted in this paper, the theorem names and file names in Table~\ref{en:tab:corr}, the tables of the base tilings, and the arrangements in the figures of tilings agree with the Lean source. The output box of \ref{en:sec:out}, the numbers and items in Figure~\ref{en:fig:overlay}, and the numbers listed in the text of that appendix were also compared with the log of the output. The other numbers, hatching and colored lines in program-drawn figures are not compared with the Lean source; we only checked that rerunning the programs reproduces those figure files.
+\item The English version and the Japanese version correspond line by line, and we verified by a program that formulas, references, quoted code and numbers agree between the two versions. The order within a line, numbers in words, and the meaning are not compared. The English version omits remarks on Japanese translations of books, adapts a sentence on terminology, and adds a note that the other documents are in Japanese.
+\item The tilings and the numbers of placements constructed according to the formulas of Table~\ref{en:tab:algo} were compared, on small boards, with the output of the functions written case by case in Lean (the ones that \code{build} calls). We also compared \code{build} with a separate program that works according to Steps~1--5 as written in prose (its choice of case was matched to the order of \code{build} described in Step~3). The answer to whether a tiling exists, the arrangement and the number of placements agreed on all the boards examined (the ranges and the counts are in \code{README.md} in the folder of this paper).
+\item Separately from the formalization, we compared the results of the exhaustive search on small boards with the conditions of the theorems (\ref{en:sec:num}).
+\item The formalization of the claims of the Taiwanese science-fair project (Section~\ref{en:sec:twsf}) was carried out in a separate Lean package, and the build, the axiom check and the check with \code{leanchecker} were carried out in the same way.
+\end{itemize}
+
+Assuming that the Lean kernel and the Mathlib definitions are correct, this formalization guarantees that the theorems hold under the definitions of Section~\ref{en:sec:defs}. It does not guarantee each line of the proofs of this paper written in natural language (in either the Japanese or the English version), that the English version says the same as the Japanese version, that the contents on the left and on the right of Table~\ref{en:tab:corr} are the same, that Steps~1--5 as written in prose and \code{build} are the same procedure on all boards, the drawing of the figures, or the statements about the literature. Moreover, since the definitions, the proofs and the comparison programs all have the same maker (see the Notes), a misreading of the definitions can enter all of them. We ask the reader to check whether the definitions of Section~\ref{en:sec:defs} have the intended meaning.
+
+\section{Concluding remarks}
+
+For fault-free tilings by $a\times b$ bricks, we have written out a self-contained proof of Graham's theorem and have proved it formally in Lean~4, together with the criterion for all positive integers $a,b$ and the determination of the boards of minimum area for coprime $a,b$ with $a\ne b$. The procedure that constructs a tiling has also been written as a computable function, and its correctness has been proved. The role of this paper is to make the proof of the general case, which is omitted in the original paper, readable in one place, and to present it in a machine-checked form. However, the criterion and the minimum area in the case of coprime $a,b\ge2$ are stated in Robinson's paper, and for the case $1\times2$ there are also earlier accounts (Sections~\ref{en:sec:source} and~\ref{en:sec:compare}). This paper brings all the cases, including those, together into one proof and one formalization.
+
+The problems that Graham~\cite[p.~126]{en:Graham} listed as further problems are not treated in this paper. They are the number of fault-free tilings, the case where bricks of two different sizes are used, the case of dimension three or higher, and the case where every line is required to be crossed by at least two bricks (or by at least a prescribed number of bricks). Except for the case of dimension three or higher, related results are listed in Section~\ref{en:sec:others}.
+
+What was checked in this paper, and the limits, are summarized in the Notes.
+
+\section*{Notes}
+\addcontentsline{toc}{section}{Notes}
+\textbf{How this work was produced.} The construction of the proofs, the Lean code, the checking programs, the figures, the text, and the Japanese translation of the Taiwanese project~\cite{en:TwsfHigh} and its formalization were all produced by an AI assistant. The literature search and the comparison with the literature were also carried out by the AI assistant. The English version, placed before the Japanese version, is a translation of it made by the AI assistant. The translation was checked by translating it back into Japanese and comparing the result with the original, and by comparing the two versions line by line; both were done by the AI assistant. Where the two versions differ, the Japanese version takes precedence. The AI used is Claude Fable 5.2 (in part, Opus 5.6). The author's name is a pen name. The author is responsible for the content.
+
+\textbf{What was checked and the limits.} The main limits are as follows.
+\begin{itemize}
+\item The original texts of the remaining 4 pages of Robinson's paper, of Scherer's paper, and of the books of Golomb and Gardner have not been read. The similarities and differences between their proofs and the proofs of this paper have not been checked. Among the other references too, many were checked not in the original but through extracts or summaries (see the individual entries). The survey of prior work is not exhaustive.
+\item The comparison in Section~\ref{en:sec:twsf} is based only on the Japanese translation of the Taiwanese project. That translation has not been compared with the Chinese original, except when it was made and for the wording of the six places listed in that section. The translation is not public.
+\item What the machine checked is the theorems and proofs written in Lean, not the text of this paper. The scope of what the check guarantees, and where the Lean source, the checking programs and the accompanying material are available, are stated in Section~\ref{en:sec:checks}. This paper has not undergone peer review by humans.
+\item The data used to train the AI that produced the proofs may have included related literature. It is not claimed that the proofs were obtained independently of prior work.
+\end{itemize}
+
+\textbf{History.} The statement of the theorem was first taken from a summary of the MathWorld article~\cite{en:MathWorld}, and the construction of the proof and the Lean formalization were carried out. After that, the statement was compared with the full text of Graham's original paper, and it was confirmed that the conditions agree. The proof of the necessity of \Gtwo{} was replaced, after Robinson's Lemma~1 had been read, by the present shorter form based on the same idea (Lemma~\ref{en:lem:band}). The proof of the necessity of \Gone{} was also changed later, from one that counts the number of bricks row by row to the present form using weights. The Taiwanese project~\cite{en:TwsfHigh} was found in a literature search after the proof and the formalization had been completed; after that, its full text was translated into Japanese and its claims were checked in Lean (Section~\ref{en:sec:twsf}). The proofs (including the two replacements above) and the base tilings of this paper had been completed before the full text of this project was read. After that, only the way the proofs are written was revised, not their ideas or the base tilings. Finally, the references whose text could be opened were checked again through extracts. That the same proof by weights as that of Proposition~\ref{en:prop:G1} appears in the paper of Bower and Michael~\cite{en:BowerMichael} (Section~\ref{en:sec:known}) was learned then.
+
+\textbf{License.} This paper (text and figures) is available under the Creative Commons Attribution 4.0 International License (CC BY 4.0). The accompanying programs are under the Apache License 2.0. The details, and the data these licenses do not cover, are stated in the top-level \code{README.md}.
+
+\appendix
+\section{Numerical cross-check}\label{en:sec:num}
+
+Separately from the formalization, we also examined, by computations on small boards, whether there are transcription errors in the statement of the theorem or errors in writing down the constructions. This is not part of the proof. The details of the ranges, the programs, and how to run them are described in \code{README.md} in the folder of this paper, which is part of the accompanying material (Section~\ref{en:sec:checks}).
+
+\begin{table}[!htb]
+\centering\small
+\caption{Comparison of Theorem~\ref{en:thm:main} with exhaustive search. All boards with $m\le n\le L$ were examined. ``Exists'' is the number of boards, excluding the board that is a single brick, for which a fault-free tiling was found. The $1\times1$ at the right end is a reference example that does not satisfy the assumption $a\ne b$, and the mismatches are as expected (Remark~\ref{en:rem:one}).}\label{en:tab:brute}
+\begin{tabular}{@{}l *{6}{r}@{\hspace{1.2em}}|@{\hspace{.8em}}r@{}}
+\toprule
+Brick & $1\times2$ & $1\times3$ & $2\times3$ & $1\times4$ & $3\times4$ & $2\times5$ & $1\times1$\\
+\midrule
+$L$ & 12 & 16 & 20 & 14 & 22 & 21 & 4\\
+Exists & 25 & 27 & 12 & 6 & 0 & 0 & 0\\
+Mismatches & 0 & 0 & 0 & 0 & 0 & 0 & 3\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+For small boards, we determined by exhaustive search whether a fault-free tiling exists, and compared the result with the condition of Theorem~\ref{en:thm:main}. As Table~\ref{en:tab:brute} shows, there was no mismatch in the range $a\ne b$. For the $3\times4$ and $2\times5$ bricks, there is no board in the range for which a fault-free tiling exists (a board that is a single brick is not counted), so only the ``does not exist'' side is confirmed. For the $2\times3$ brick, in the range examined ($m\le n\le20$) there are exactly 12 boards for which one exists (the board $2\times3$ that is a single brick is not counted). They are
+\begin{gather*}
+11\times18,\ 13\times18,\ 14\times15,\ 14\times18,\ 15\times16,\ 15\times18,\\
+15\times20,\ 16\times18,\ 17\times18,\ 18\times18,\ 18\times19,\ 18\times20
+\end{gather*}
+Since they are written in the orientation $m\le n$, the $18\times11$ board (a board of minimum area) of Example~\ref{en:ex:1212} and Figure~\ref{en:fig:D} (a) appears as its transpose $11\times18$. Outside this range, there are other boards for which a fault-free tiling exists (for example, $11\times24$). The ``Exists'' counts were also derived from the theorem in Lean. The exhaustive search is a computation separate from that. Theorem~\ref{en:thm:general}, Corollary~\ref{en:cor:minimal}, the table of base tilings, and the procedure of Section~\ref{en:sec:algo} were also checked by computation in the same way.
+
+\Needspace*{12\baselineskip}
+\section{Correspondence between the claims of this paper and the Lean theorems}\label{en:sec:corr}
+
+{\footnotesize\renewcommand{\arraystretch}{1.02}\setlength{\LTpre}{4pt}\setlength{\LTpost}{8pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.29\textwidth}@{\hspace{8pt}}l@{\hspace{8pt}}l@{}}
+\caption{Correspondence between the numbered claims and the Lean theorems (in the order of the numbers in this paper).}\label{en:tab:corr}\\
+\toprule
+This paper & Lean theorem & File\\
+\midrule
+\endfirsthead
+\toprule
+This paper & Lean theorem & File\\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Theorem~\ref{en:thm:main} & \code{hasFaultFreeTiling_iff} & \code{Main}\\
+Corollary~\ref{en:cor:nontrivial} & \code{exists_nontrivial_faultFree_iff} & \code{Main}\\
+Example~\ref{en:ex:1212} (number of solutions) & \code{two_three_twelve_unique} & \code{Paper}\\
+Example~\ref{en:ex:1212} ($12\times12$) & \code{not_hasFaultFreeTiling_two_three_twelve} & \code{Main}\\
+Example~\ref{en:ex:1212} ($18\times11$) & \code{hasFaultFreeTiling_two_three_18_11} & \code{Paper}\\
+Example~\ref{en:ex:1212} ($14\times15$) & \code{hasFaultFreeTiling_two_three_14_15} & \code{Paper}\\
+Theorem~\ref{en:thm:general} & \code{hasFaultFreeTiling_iff_general}, & \code{General}\\*
+ & \code{hasFaultFreeTiling_self_iff}, \code{hasFaultFreeTiling_iff_all}\\
+Corollary~\ref{en:cor:minimal} & \code{minimal_board_iff}, \code{minimal_area} & \code{Minimal}\\
+Lemma~\ref{en:lem:rep} & \code{twoPosReps_iff} & \code{Necessity}\\
+Lemma~\ref{en:lem:bound} & \code{lemma_2_3} & \code{Bounds}\\
+Lemma~\ref{en:lem:one} & \code{one_one_has_fault} & \code{Paper}\\
+Remark~\ref{en:rem:one} & \code{one_one_counterexample}, \code{eq_one_of_coprime_of_eq} & \code{Main}, \code{Paper}\\
+Remark~\ref{en:rem:big} & \code{hasFaultFreeTiling_iff_of_two_mul_lt}, & \code{Related}\\*
+ & \code{twoPosReps_of_two_mul_lt}, \code{isGreatest_not_twoPosReps}\\
+Proposition~\ref{en:prop:G1} & \code{dvd_of_isTiling}, \code{dvd_of_rect_partition} & \code{General}, \code{Weight}\\
+Lemma~\ref{en:lem:band} & \code{exists_wide_band}, \code{single_of_one_key} & \code{Necessity}\\
+Proposition~\ref{en:prop:G2} & \code{twoPosReps_width}, \code{twoPosReps_height} & \code{Necessity}\\
+Proposition~\ref{en:prop:G3} & \code{not_hasFaultFreeTiling_one_two_six_six} & \code{CaseTwo}\\
+Lemma~\ref{en:lem:Eb} & \code{lemma_4_1}, \code{extend_b_full} & \code{Paper}, \code{Surgery}\\
+Lemma~\ref{en:lem:D} & \code{baseD_isTiling}, \code{baseD_faultFree}, & \code{BaseD}\\*
+ & \code{baseD_right_stack}\\
+Proposition~\ref{en:prop:I} & \code{suff_I}, \code{hasFaultFreeTiling_caseI} & \code{Sufficiency}, \code{CaseI}\\
+Lemma~\ref{en:lem:E} & \code{baseE_isTiling}, \code{baseE_faultFree}, & \code{CaseII}\\*
+ & \code{baseE_right_stack}\\
+Proposition~\ref{en:prop:II} & \code{suff_II}, \code{hasFaultFreeTiling_caseII} & \code{Sufficiency}, \code{CaseII}\\
+Lemma~\ref{en:lem:grow} & \code{lemma_6_1} & \code{CaseOne}\\
+Lemma~\ref{en:lem:F} (1), Figure~\ref{en:fig:domino} (a) & \code{baseF1_isTiling}, \code{baseF1_faultFree}, & \code{CaseOne}\\*
+ & \code{baseF1_right}, \code{baseF1_bottom}\\
+Lemma~\ref{en:lem:F} (2) & \code{baseF2_isTiling}, \code{baseF2_faultFree}, & \code{CaseOne}\\*
+ & \code{baseF2_right}, \code{baseF2_bottom}\\
+Proposition~\ref{en:prop:one} & \code{proposition_6_3}, \code{sufficiency_of_lt}, & \code{Paper}, \code{Sufficiency},\\*
+ & \code{hasFaultFreeTiling_one} & \code{CaseOne}\\
+Proposition~\ref{en:prop:domino} & \code{proposition_6_4}, \code{hasFaultFreeTiling_two} & \code{Paper}, \code{CaseTwo}\\
+Proposition~\ref{en:prop:gcd} & \code{hasFaultFreeTiling_iff_div_gcd} & \code{Scale}\\
+Example~\ref{en:ex:algo} (Step~2) & \code{two_three_24_16_calc}, & \code{Paper}\\*
+ & \code{grahamCondition_two_three_24_16}\\
+Example~\ref{en:ex:algo} (the board of Step~3) & \code{hasFaultFreeTiling_two_three_24_13} & \code{Paper}\\
+Example~\ref{en:ex:algo}, Figure~\ref{en:fig:ex} (exists with $64$ bricks) & \code{exists_two_three_24_16}, & \code{Paper}\\*[-\normalbaselineskip]
+ & \code{exists_four_six_48_32}\\
+Remark~\ref{en:rem:pillar} (number of placements) & \code{pillar_bottom}, \code{pillar_bottom_new} & \code{PillarChoice}\\
+Remark~\ref{en:rem:pillar} (choice of pillar) & \code{right_column_A}, \code{pillar_rows}, \code{pillar_upper} & \code{PillarChoice}\\
+Remark~\ref{en:rem:pillar} (choice of case) & \code{other_case} & \code{PillarChoice}\\
+\end{longtable}}
+
+\Needspace*{12\baselineskip}
+\section{\texorpdfstring{Output of \texttt{build} for Example~\ref{en:ex:algo}}{Output of build for Example 8.1}}\label{en:sec:out}
+
+For the input of Example~\ref{en:ex:algo} ($4\times6$ bricks, a $48\times32$ board), we show the actual output of the Lean function \code{build} (Section~\ref{en:sec:lean-corr}) (produced by \code{EvalExample.lean} in \code{brick_faultfree_lean}). In this appendix, rows and columns are counted in the original lengths (the lengths before the division by $2$ in Step~1). The rows and columns of Remark~\ref{en:rem:pillar} are half of these.
+
+\gist[8]{This is the command that displays the value of \code{build}, together with its output (only the line breaks and the indentation have been changed to fit the page). \texttt{\#eval} is the command that computes the value of an expression and displays it. The \code{some} in the output indicates that an answer was returned, and what is inside the parentheses that follow is the pair consisting of the list of bricks and the number of placements $66$.}
+\begin{leanout}
+#eval (build 4 6 48 32).map fun S => (listing 48 32 S.1, S.2)
+some
+ ([(0, 0, true), (0, 4, false), (0, 10, true), (0, 14, true),
+   (0, 18, true), (0, 22, true), (0, 26, false), (4, 4, false),
+   (4, 26, false), (6, 0, true), (6, 10, false), (6, 16, true),
+   (6, 20, false), (8, 4, false), (8, 26, false), (10, 10, false),
+   (10, 20, false), (12, 0, false), (12, 6, true), (12, 16, true),
+   (12, 26, false), (14, 10, false), (14, 20, false), (16, 0, false),
+   (16, 26, false), (18, 6, false), (18, 12, false), (18, 18, true),
+   (18, 22, true), (20, 0, false), (20, 26, false), (22, 6, false),
+   (22, 12, false), (24, 0, false), (24, 18, true), (24, 22, true),
+   (24, 26, false), (26, 6, false), (26, 12, false), (28, 0, false),
+   (28, 26, false), (30, 6, false), (30, 12, false), (30, 18, true),
+   (30, 22, true), (32, 0, false), (32, 26, false), (34, 6, false),
+   (34, 12, false), (36, 0, false), (36, 18, true), (36, 22, false),
+   (36, 28, true), (38, 6, false), (38, 12, false), (40, 0, false),
+   (40, 22, false), (42, 6, true), (42, 10, true), (42, 14, true),
+   (42, 18, true), (42, 28, true), (44, 0, false), (44, 22, false)],
+  66)
+\end{leanout}
+
+\noindent
+In the value of \code{build}, the tiling is a finite set and has no order. We therefore arranged it, by means of the display function \code{listing}, in the order of the rows and columns of the board (the log of the output is \code{logs/eval_example.log}). The list has $64$ items: $22$ bricks of type $\A$ (\code{rot = true}; here height $6$ and width $4$) and $42$ bricks of type $\B$ (\code{rot = false}; height $4$ and width $6$). Rows and columns are counted from $0$. For example, the first item \code{(0, 0, true)} covers rows $0$--$5$ and columns $0$--$3$. The drawing of this list is the picture of Step~5 in Figure~\ref{en:fig:ex}. Figure~\ref{en:fig:overlay} redraws that picture in the original lengths and overlays, on each individual brick, the item of the list and its position in the list ($1$--$64$; called its number below).
+
+\begin{figure}[p]
+\centering
+\scalebox{0.95}{\input{figs_en/overlay.tex}}
+\caption{The arrangement of Step~5 in Figure~\ref{en:fig:ex} (the $48\times32$ board with $64$ bricks of size $4\times6$), with the output of \code{build 4 6 48 32} overlaid. The bold numeral is the position in the list of the output (the number); below it is the item \code{(row, col, rot)}, and the darkly shaded cell is the top-left cell indicated by that item (row \code{row}, column \code{col}). Rows are counted from the top and columns from the left, starting from $0$. Blue is type $\A$ (\code{rot = true}), and orange is type $\B$ (\code{rot = false}). The hatching marks the $14$ bricks newly placed in Step~4. The thick red frame is the former position of the pillar removed in Step~4 (columns $22$--$25$, rows $36$--$47$).}
+\label{en:fig:overlay}
+\end{figure}
+
+We restate the content of Remark~\ref{en:rem:pillar} in terms of the numbers in Figure~\ref{en:fig:overlay}. Among the $14$ hatched bricks, the $3$ bricks of type $\B$ that fill a width of $6$ to the right from the former position of the pillar are numbers $52$, $57$, $64$ (\code{(36, 22, false)}, \code{(40, 22, false)}, \code{(44, 22, false)} in the list). The $2$ bricks of type $\A$ placed again at the new right edge are numbers $53$, $62$ (\code{(36, 28, true)}, \code{(42, 28, true)}). The $2$ bricks of the removed pillar (those that were inside the thick red frame) are not in the list; their former position is covered by the $3$ bricks of type $\B$ above, and what was placed again at the new right edge in their stead is the $2$ bricks of type $\A$ above. The $9$ bricks of type $\B$ that fill columns $26$--$31$ above the pillar are numbers $7$, $9$, $15$, $21$, $25$, $31$, $37$, $41$, $47$. The other pillar mentioned in Remark~\ref{en:rem:pillar} ($r=12$; in the original lengths, rows $24$--$35$) consists of numbers $36$, $45$ (\code{(24, 22, true)}, \code{(30, 22, true)}).
+
+The output box is a display of the result of a computation, and is not a proof checked by the Lean kernel. That its value is equal to the pair whose first component is the arrangement of Figure~\ref{en:fig:ex} scaled by a factor of $2$ and whose second component is $66$ is guaranteed by the theorem \code{build_four_six_48_32}. Figure~\ref{en:fig:overlay} and the numbers in this appendix were compared with the output log (Section~\ref{en:sec:checks}).
+
+
+
+\clearpage
+\phantomsection\addcontentsline{toc}{section}{References}
+{\footnotesize
+\begin{thebibliography}{99}
+\interlinepenalty=10000
+\item[]\hspace*{-\leftmargin}\parbox{\textwidth}{\footnotesize The mark [\ ] at the end of each entry shows how the entry was checked. [original] means that a copy of the original, or the screen showing the original, was seen directly; the range that was seen is added. [extract] means that the entry was checked through the publicly available text as taken out by a retrieval tool (one in which an AI reads a document and returns its content), through a summary of that text, or through a translation by an AI. Where the wording itself was checked by a short quotation, this is added. An [extract] entry was not compared with the screen showing the original, and its figures and tables were not seen, except those copied into a translation. [not seen] means that the title and the bibliographic data were only checked in other references or indexes. The software references (\cite{en:Lean4,en:Mathlib}) carry no mark. DOIs, issue numbers and publishers are given only where they could be checked.\strut}
+\bibitem{en:AP} M.~Aanjaneya and S.~P.~Pal, Faultfree tromino tilings of rectangles, arXiv:math/0610925, 2006. [extract]
+\bibitem{en:AKR} M.~Aggarwal, H.~Koley and S.~Ram, Straight polyomino tilings of rectangles and special rim-hook tableaux, arXiv:2604.21852, 2026. [extract] Based on v2 (the version of June 2026).
+\bibitem{en:AggarwalRam} M.~Aggarwal and S.~Ram, Generating functions for straight polyomino tilings of narrow rectangles, \emph{J. Integer Seq.} \textbf{26}, 2023, Article 23.1.4. [extract]
+\bibitem{en:AlabiDresden} O.~J.~Alabi and G.~Dresden, Fault-free tilings of the $3\times n$ rectangle with squares and dominos, \emph{J. Integer Seq.} \textbf{24}, 2021, Article 21.1.2. [extract]
+\bibitem{en:ArdilaStanley} F.~Ardila and R.~P.~Stanley, Tilings, \emph{Math. Intelligencer} \textbf{32}(4), 2010, pp.~32--43. doi:10.1007/s00283-010-9160-9. [extract] Based on the version arXiv:math/0501170.
+\bibitem{en:AtkinsonLunnon} M.~D.~Atkinson and W.~F.~Lunnon, Regular fault-free rectangles, \emph{Math. Gazette} \textbf{64}(428), 1980, pp.~99--106. doi:10.2307/3615082. [extract] Only the opening excerpt on the publisher's page.
+\bibitem{en:Avigad} J.~Avigad, A formalization of the mutilated chessboard problem, 2019, \url{https://www.andrew.cmu.edu/user/avigad/Papers/mutilated.pdf} (accessed December 24, 2026). [extract]
+\bibitem{en:BeckRobins} M.~Beck and S.~Robins, A formula related to the Frobenius problem in two dimensions, in: \emph{Number Theory: New York Seminar 2003}, Springer, 2004, pp.~17--23. doi:10.1007/978-1-4419-9060-0\_2. [extract] Based on arXiv:math/0204037, which is by the same authors and has a different title. The published version was not seen.
+\bibitem{en:BowerMichael} R.~J.~Bower and T.~S.~Michael, When can you tile a box with translates of two given rectangular bricks?, \emph{Electron. J. Combin.} \textbf{11}, 2004, \#N7. doi:10.37236/1848. [original] The lemma of Section~3 and the beginning of its proof. The other parts are [extract].
+\bibitem{en:deBruijn} N.~G.~de~Bruijn, Filling boxes with bricks, \emph{Amer. Math. Monthly} \textbf{76}, 1969, pp.~37--40. doi:10.2307/2316785. [extract] Based on a copy on a personal page at a university. Theorem~1 and the origin of the problem were checked by short quotations.
+\bibitem{en:Lean4} L.~de~Moura and S.~Ullrich, The Lean 4 theorem prover and programming language, in: \emph{Automated Deduction -- CADE 28}, Lecture Notes in Computer Science \textbf{12699}, Springer, 2021, pp.~625--635. doi:10.1007/978-3-030-79876-5\_37.
+\bibitem{en:DettlingGoetzinger} T.~E.~Dettling and A.~Goetzinger, Fault-free tilings, \emph{Mathematics Undergraduate Research}, ScholarWorks@GVSU, Grand Valley State University, 2022, \url{https://scholarworks.gvsu.edu/mathundergrad/6/} (accessed December 24, 2026). [extract]
+\bibitem{en:Blueprint} Formalization blueprint for ``An Introduction to Algebraic Combinatorics'' by Darij Grinberg, \url{https://faabian.github.io/algebraic-combinatorics/sect0049.html}. Lean definitions and theorems of the relevant part: \url{https://faabian.github.io/algebraic-combinatorics/docs/AlgebraicCombinatorics/Details/DominoTilings.html} (both accessed December 23, 2026). [extract] The explanation of the definition of a fault, and the proposition on the classification for height $3$. For the Lean definitions \code{hasFaultAt}, \code{isFaultfree} and the theorem \code{faultfree_classification}, we checked only that the names exist. No build was run.
+\bibitem{en:Gardner} M.~Gardner, Polyominoes and fault-free rectangles, in: \emph{Martin Gardner's New Mathematical Diversions from Scientific American}, 1966, Chapter~13, pp.~150--161. [not seen]
+\bibitem{en:Gloeckle} F.~Gloeckle, A.~Rammal, C.~Arnal, R.~Munos, V.~Cabannes, G.~Synnaeve and A.~Hayat, Automatic textbook formalization, arXiv:2604.03071, 2026. [extract] Except for a part of the appendix.
+\bibitem{en:Golomb} S.~W.~Golomb, \emph{Polyominoes}, Scribner's, 1965. [not seen] Based on the citations in references~\cite{en:AtkinsonLunnon,en:Turner}.
+\bibitem{en:Golomb2} S.~W.~Golomb, \emph{Polyominoes: Puzzles, Patterns, Problems, and Packings}, 2nd ed., Princeton University Press, 1994. [extract] Only a summary of Chapter~2. The publicly available text goes only as far as Chapter~1, and the summary could not be compared with the text.
+\bibitem{en:Graham} R.~L.~Graham, Fault-free tilings of rectangles, in: D.~A.~Klarner (ed.), \emph{The Mathematical Gardner}, Wadsworth, Belmont, CA, 1981, pp.~120--126. [original] The full text.
+\bibitem{en:Kelly} J.~B.~Kelly, Polynomials and polyominoes, \emph{Amer. Math. Monthly} \textbf{73}, 1966, pp.~464--471. [extract] Based on a retyped version on a university page.
+\bibitem{en:Klarner} D.~A.~Klarner, Packing a rectangle with congruent $N$-ominoes, \emph{J. Combin. Theory} \textbf{7}(2), 1969, pp.~107--115. doi:10.1016/S0021-9800(69)80044-X. [extract] Only a summary of Theorem~5 and its corollary. In the recheck of December 24, 2026, the text could not be reached.
+\bibitem{en:Mathlib} The mathlib Community, The Lean mathematical library, in: \emph{Proceedings of the 9th ACM SIGPLAN International Conference on Certified Programs and Proofs (CPP 2020)}, ACM, 2020, pp.~367--381. doi:10.1145/3372885.3373824.
+\bibitem{en:Montelius} E.~Montelius, Fault-free tileability of rectangles, cylinders, tori, and M\"obius strips with dominoes, arXiv:1912.04445, 2019. [extract]
+\bibitem{en:FunWithTilings} T.~Nipkow and L.~C.~Paulson, Fun with tilings, \emph{Archive of Formal Proofs}, November 2008, \url{https://isa-afp.org/entries/FunWithTilings.html} (accessed December 24, 2026). [extract]
+\bibitem{en:OEIS} The On-Line Encyclopedia of Integer Sequences, sequence A124997 (D.~E.~Knuth, 2008), \url{https://oeis.org/A124997} (accessed December 24, 2026). [extract]
+\bibitem{en:Paulson} L.~C.~Paulson, A simple formalization and proof for the mutilated chess board, Technical Report UCAM-CL-TR-394, Computer Laboratory, University of Cambridge, 1996. doi:10.48456/tr-394. Journal version: \emph{Logic J. IGPL} \textbf{9}(3), 2001, pp.~475--485. doi:10.1093/jigpal/9.3.475. [extract] Based on the technical report. Of the journal version, only the beginning.
+\bibitem{en:Raychev} A.~I.~Raychev, Four-arm polyominoes in Golomb's hierarchy: a complete classification with Lean verification, arXiv:2609.13641, 2026. [extract] Preprint.
+\bibitem{en:Robinson} P.~J.~Robinson, Fault-free rectangles tiled with rectangular polyominoes, in: E.~J.~Billington, S.~Oates-Williams and A.~P.~Street (eds.), \emph{Combinatorial Mathematics IX}, Lecture Notes in Mathematics \textbf{952}, Springer, 1982, pp.~372--377. doi:10.1007/BFb0061992. [original] Only the first two pages (pp.~372--373).
+\bibitem{en:Scherer} K.~Scherer, Minimal fault-free rectangles packed with $I_n$-polyominoes, \emph{J. Rec. Math.} \textbf{13}(1), 1980--81, pp.~4--6. [not seen] The result and the bibliographic data are taken from reference~\cite{en:Robinson}. The page numbers are taken from the reference list of another work.
+\bibitem{en:Turner} J.~Turner, On subtilings of polyomino tilings, arXiv:1602.05784, 2016. [extract] The places that cite the works of Golomb and Robinson were checked by short quotations.
+\bibitem{en:Wagon} S.~Wagon, Fourteen proofs of a result about tiling a rectangle, \emph{Amer. Math. Monthly} \textbf{94}(7), 1987, pp.~601--617. [extract] Only the abstract on a page that presents the award.
+\bibitem{en:MathWorld} E.~W.~Weisstein, Fault-free rectangle, \emph{MathWorld--A Wolfram Web Resource}, \url{https://mathworld.wolfram.com/Fault-FreeRectangle.html} (accessed December 23, 2026). [extract]
+\bibitem{en:TwsfElem} 林子欽, 陳沛琦, 水泥工人的困擾 (in Chinese), 51st Primary and Secondary School Science Fair, Taiwan, project 080408, 2011. \url{https://twsf.ntsec.gov.tw/activity/race-1/51/pdf/080408.pdf} (accessed December 24, 2026). [extract]
+\bibitem{en:TwsfHigh} 林子欽, 矩形中無貫穿線之研究與探討 (in Chinese), 54th Primary and Secondary School Science Fair, Taiwan, third place in the junior high school mathematics division, project 030407, 2014. \url{https://twsf.ntsec.gov.tw/activity/race-1/54/pdf/030407.pdf} (accessed December 24, 2026). [extract] The full text was read in an unofficial Japanese translation made by an AI. Of the figures and tables, those copied into the translation were seen. The wording of the six places listed in Section~\ref{en:sec:twsf} was also compared with the original.
+\end{thebibliography}}
+
+%%EN-BODY-END
+\clearpage
+\endgroup
+% --- 日本語版の設定に戻す ---
+\makeatletter
+\global\let\thesection\JAsaved@thesection
+\global\let\thesubsection\JAsaved@thesubsection
+\global\let\presectionname\JAsaved@presectionname
+\global\let\postsectionname\JAsaved@postsectionname
+\global\let\theHsection\JAsaved@theHsection
+\global\let\Hy@chapapp\JAsaved@Hychapapp
+\makeatother
+\setcounter{section}{0}\setcounter{subsection}{0}\setcounter{subsubsection}{0}
+\setcounter{theorem}{0}\setcounter{figure}{0}\setcounter{table}{0}\setcounter{equation}{0}\setcounter{footnote}{0}
+% 日本語版の初めのページの目印 (しおりと、英語版の表題の下のページ番号)。\maketitle の直後で使う。
+\gdef\JAstart{\pdfbookmark[0]{日本語版}{ja.top}\phantomsection\label{ja:start}}

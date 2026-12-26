@@ -1,0 +1,27 @@
+name = "BrickFaultFree"
+version = "1.0.0"
+description = "Fault-free tilings of rectangles by a x b bricks: a formal proof of Graham's theorem"
+keywords = ["combinatorics", "tilings", "fault-free"]
+homepage = "https://github.com/platinum-1768-3/FaultFree-Tiling"
+# ファイルの種類ごとのライセンスの区分と、対象外のデータは、いちばん上の README.md のライセンスの節のとおり
+# (The split of licenses by file type, and the data not covered by them, are stated in the License section of the top-level README.md.)
+license = "Apache-2.0"
+licenseFiles = ["../LICENSE"]
+defaultTargets = ["BrickFaultFree", "BrickFaultFreeChecks"]
+# Mathlib は module 方式のファイルから読み込まれることを想定している。このフォルダのファイルは従来の方式なので、
+# その旨の定型の警告を出さないようにする。
+allowNonModules = true
+
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.37.0"
+
+[[lean_lib]]
+name = "BrickFaultFree"
+
+# 検査用のファイル。ライブラリではないが、全体のビルドの対象に入れてある (壊れていれば lake build が失敗する)。
+# AxiomCheck は公理と宣言の個数を調べ、StatementCheck は論文に引用した文面を確かめ、EvalExample は例 8.1 の出力を表示する。
+[[lean_lib]]
+name = "BrickFaultFreeChecks"
+roots = ["StatementCheck", "EvalExample", "AxiomCheck"]

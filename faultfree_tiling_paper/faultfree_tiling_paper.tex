@@ -1,0 +1,1440 @@
+% 組版: lualatex を 3 回。図は gen.py が書き出した figs/*.tex を読む。
+\documentclass[a4paper,11pt]{ltjsarticle}
+\usepackage[haranoaji]{luatexja-preset}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+% PDF から文字を写したときに、数式の記号 (≠ や ∤ など) が正しい文字になるようにする
+\protected\def\pdfglyphtounicode{\pdfextension glyphtounicode }\input{glyphtounicode}\pdfvariable gentounicode=1
+\usepackage{geometry}\geometry{top=25mm,bottom=25mm,left=25mm,right=25mm}
+\usepackage{needspace}
+\usepackage{booktabs,array,longtable,enumitem,caption,fancyvrb,tikz}
+\usetikzlibrary{arrows.meta,patterns,decorations.pathreplacing,fit,backgrounds}
+\usepackage[unicode,hidelinks,pdfusetitle,bookmarksnumbered]{hyperref}
+\setmonofont{DejaVu Sans Mono}[Scale=0.78]
+\captionsetup{font=small,labelfont=bf,labelsep=quad}
+\setlist[enumerate]{leftmargin=2.6em}
+\allowdisplaybreaks[1]
+\setlength{\LTpre}{4pt}\setlength{\LTpost}{2pt}
+
+\newtheoremstyle{jp}{8pt plus 2pt}{8pt plus 2pt}{\normalfont}{}{\bfseries\gtfamily}{.}{0.6em}{}
+\theoremstyle{jp}
+\newtheorem{theorem}{定理}[section]
+\newtheorem{lemma}[theorem]{補題}
+\newtheorem{proposition}[theorem]{命題}
+\newtheorem{corollary}[theorem]{系}
+\newtheorem{definition}[theorem]{定義}
+\newtheorem{remark}[theorem]{注意}
+\newtheorem{example}[theorem]{例}
+\renewcommand{\proofname}{\normalfont\gtfamily\bfseries 証明}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\A}{\mathsf{A}}
+\newcommand{\B}{\mathsf{B}}
+\newcommand{\ro}[2]{[#1,\,#2)}
+\newcommand{\Gone}{\textup{(G1)}}
+\newcommand{\Gtwo}{\textup{(G2)}}
+\newcommand{\Gthree}{\textup{(G3)}}
+\newcommand{\code}[1]{{\ltjsetparameter{jacharrange={-2,-3,-8}}\texttt{\detokenize{#1}}}}
+\DefineVerbatimEnvironment{lean}{Verbatim}{fontsize=\small,baselinestretch=0.86,frame=single,framesep=2.5mm,rulecolor=\color{black!35},formatcom=\ltjsetparameter{jacharrange={-2,-3,-8}}}
+\newcommand{\gist}[2][12]{\par\Needspace*{#1\baselineskip}\smallskip\noindent\textbf{概略。}#2\par\nobreak\vspace{-1mm}}
+\DefineVerbatimEnvironment{leanout}{Verbatim}{fontsize=\small,baselinestretch=0.82,frame=single,framesep=2.5mm,rulecolor=\color{black!35},formatcom=\ltjsetparameter{jacharrange={-2,-3,-8}}}
+
+\definecolor{colA}{RGB}{143,181,219}
+\definecolor{colB}{RGB}{250,222,176}
+\tikzset{brick/.style={draw=black!55,line width=.35pt},
+  lab/.style={fill=white,fill opacity=.85,text opacity=1,inner sep=1.3pt,font=\footnotesize}}
+
+\title{長方形ブロックによる切れ目のない敷き詰め\\[2pt]{\large ── Graham の定理の自己完結した証明と Lean 4 による形式化}}
+\author{platinum-1768-3}
+\date{2026年12月26日}
+\hypersetup{pdftitle={Fault-Free Tilings of Rectangles by Rectangular Bricks / 長方形ブロックによる切れ目のない敷き詰め}}
+
+\begin{document}
+\input{faultfree_tiling_paper_en}% 英語版（訳）。日本語版は、このあとに続く。
+\maketitle\JAstart
+\vspace{-10mm}
+
+\begin{abstract}
+\noindent
+$m\times n$ の盤面を $a\times b$ のブロック（90度の回転を許す）で敷き詰めるとき、どのブロックも横切らずに端から端まで通る「切れ目」が一本もないようにできるのはどんな場合か。
+$a,b$ が互いに素で $a\ne b$ の場合の答えは、R.~L.~Graham（1981）の定理として知られる。ブロック一枚の盤面を除くと、条件は三つある。(1) $a$ と $b$ のそれぞれが、$m$ と $n$ の少なくとも一方を割り切る。(2) $ax+by=m$ と $ax+by=n$ が、どちらも正の整数解を二組以上もつ。(3) $1\times2$ のブロックで $6\times6$ の盤面を敷き詰める場合ではない。原論文は、一般の場合の証明を読者に委ねる。
+
+本稿では、この定理の自己完結した証明を書き下し、定理証明支援系 Lean~4 で形式的に証明する。
+必要性は、マスの重みづけ、上端に接するブロックの幅の比較、線をまたぐ枚数の偶奇で示し、十分性は、具体的に書き下した基本形を広げる構成で示す（敷き詰めを作る手順にもなる）。
+さらに、すべての正の整数 $a,b$ についての判定を与え、$a,b$ が互いに素で $a\ne b$ の場合に、二枚以上のブロックによる切れ目のない敷き詰めをもつ盤面のうち、面積が最小のものを決定する。これらと手順の正しさも形式化した。
+定理と最小の面積は既知の結果であり、本稿は新しさを主張しない。証明の組み立て（一部は既知の議論に沿う）、Lean のコード、本文は、AIアシスタントが作成したもので、人による査読は受けていない。Lean のソースと検査の記録は、GitHub で公開している。
+
+\medskip\noindent
+\textbf{キーワード}：切れ目のない敷き詰め、長方形の敷き詰め、Graham の定理、形式的証明、Lean~4
+
+\medskip\noindent
+\textbf{Fault-Free Tilings of Rectangles by Rectangular Bricks: A Self-Contained Proof of Graham's Theorem and Its Formalization in Lean~4}
+
+\smallskip\noindent
+\textbf{Abstract.}\ A tiling of an $m\times n$ board by $a\times b$ bricks (rotations allowed) is \emph{fault-free} if no straight line cuts the board into two parts without crossing a brick. For coprime $a\ne b$, Graham (1981) stated the following criterion: apart from a board that is a single brick, such a tiling exists if and only if (1) each of $a,b$ divides $m$ or $n$, (2) each of $ax+by=m$ and $ax+by=n$ has at least two solutions in positive integers, and (3) we are not tiling the $6\times6$ board by $1\times2$ bricks; the proof of the general case was left to the reader. We write out a self-contained proof and formalize it in Lean~4. Necessity uses a weighting argument, a width comparison along the top edge, and a parity argument; sufficiency enlarges explicit base tilings, which also yields a procedure. We also give a criterion for all positive integers $a,b$ and, for coprime $a\ne b$, determine the boards of minimum area that admit a fault-free tiling with at least two bricks. These results and the correctness of the procedure are also formalized. The theorem and the minimum area are known, and no novelty is claimed. The construction of the proofs (partly following known arguments), the Lean code, and the text were produced by an AI assistant and have not been peer reviewed. The Lean sources and the records of the checks are available on GitHub.
+
+\smallskip\noindent
+\textbf{Keywords:} fault-free tiling, tiling of rectangles, Graham's theorem, formal proof, Lean~4.\quad
+\textbf{MSC 2020:} 05B45, 52C20, 68V20.
+\end{abstract}
+
+{\small\linespread{0.83}\selectfont\setcounter{tocdepth}{2}\tableofcontents}
+
+\section{はじめに}\label{sec:intro}
+
+\subsection{問題と主結果}
+
+$6\times 6$ の盤面を $1\times 2$ のブロック $18$ 枚で敷き詰めると、必ずどこかに、盤面を二つに切り離せる縦または横の直線が残る（図\ref{fig:domino} (c) はその一例である）。一方、$6\times 5$ や $6\times 8$ の盤面では、そのような直線が一本もない敷き詰めができる（図\ref{fig:domino} (a), (b)）。盤面の大きさは、いつも縦、横の順に書く。本稿では、このような\textbf{切れ目のない敷き詰め}（fault-free tiling。訳書~\cite{Gardner}では「断層線なし」と訳されている）が存在する盤面を、すべての正の整数 $a,b$ に対する $a\times b$ ブロックについて決定する。中心になるのは $a,b$ が互いに素で $a\neq b$ の場合で、これが Graham の定理（定理\ref{thm:main}）である。
+
+\begin{figure}[htbp]
+\centering
+\begin{tabular}{@{}c@{\hspace{9mm}}c@{\hspace{9mm}}c@{}}
+\input{figs/d65.tex} & \input{figs/d68.tex} & \input{figs/d66.tex}\\[3pt]
+{\small (a) $6\times 5$} & {\small (b) $6\times 8$} & {\small (c) $6\times 6$}
+\end{tabular}
+\caption{$1\times 2$ ブロックによる敷き詰め。(a), (b) には切れ目がなく、どちらも180度回しても変わらない。(c) には赤い破線の位置に切れ目がある（切れ目はこの一本だけである）。青は縦置き、橙は横置き。(a) と (b) は、命題\ref{prop:domino}の証明で出発点に使う。}
+\label{fig:domino}
+\end{figure}
+
+正の整数 $a,b,m,n$ について、次の三つの条件を考える。
+\begin{enumerate}[label=(G\arabic*)]
+\item $a$ は $m$ と $n$ の少なくとも一方を割り切り、$b$ も $m$ と $n$ の少なくとも一方を割り切る。
+\item 方程式 $ax+by=m$ と $ax+by=n$ は、どちらも正の整数解 $(x,y)$ を二組以上もつ。
+\item $\{a,b\}=\{1,2\}$ のとき、$(m,n)\neq(6,6)$ である。
+\end{enumerate}
+
+\Needspace*{10\baselineskip}
+\begin{theorem}[主定理；Graham~{\cite[p.~125]{Graham}}]\label{thm:main}
+$a,b$ を互いに素な正の整数で $a\neq b$ とし、$m,n$ を正の整数とする。$m\times n$ の盤面に $a\times b$ ブロックによる切れ目のない敷き詰めが存在するための必要十分条件は、次の \textup{(i)}, \textup{(ii)} のいずれかが成り立つことである。
+\begin{enumerate}[label=\textup{(\roman*)}]
+\item 盤面がブロック一枚の大きさである。すなわち $(m,n)=(a,b)$ または $(m,n)=(b,a)$。
+\item 条件 \Gone, \Gtwo, \Gthree がすべて成り立つ。
+\end{enumerate}
+\end{theorem}
+
+\begin{corollary}\label{cor:nontrivial}
+同じ仮定のもとで、ブロックを二枚以上使う切れ目のない敷き詰めが存在するための必要十分条件は、\Gone, \Gtwo, \Gthree がすべて成り立つことである。
+\end{corollary}
+
+\begin{example}\label{ex:1212}
+$2\times 3$ ブロックでは、$12\times 12$ の盤面に切れ目のない敷き詰めはない。$2x+3y=12$ の正の整数解は $(3,2)$ だけで、\Gtwo が成り立たないからである。これに対し $18\times 11$ や $14\times 15$ の盤面には存在する（図\ref{fig:D} (a)、図\ref{fig:E} (a)）。ここまでは、Graham~\cite[p.~126]{Graham} が挙げた例である（原論文は $11\times18$ と書いている）。次の例は本稿で加えた。$11\times11$ の盤面は、$11=2\cdot1+3\cdot3=2\cdot4+3\cdot1$ なので \Gtwo を満たすが、$2$ も $3$ も $11$ を割り切らないので \Gone を満たさず、やはり切れ目のない敷き詰めはない。このように、\Gone と \Gtwo は、どちらも他方からは出ない。
+\end{example}
+
+次に、$a,b$ が互いに素で $a\ne b$ であるという仮定を外す。そのために、(G3) の代わりに次の条件を使う。
+\begin{enumerate}[leftmargin=3.2em]
+\item[\textup{(G3$'$)}] $b=2a$ のとき $(m,n)\ne(6a,6a)$ であり、$a=2b$ のとき $(m,n)\neq(6b,6b)$ である。
+\end{enumerate}
+
+\Needspace*{8\baselineskip}
+\begin{theorem}[すべての正の整数 $a,b$ についての判定]\label{thm:general}
+$a,b,m,n$ を正の整数とする。
+\begin{enumerate}[label=\textup{(\arabic*)}]
+\item $a\ne b$ のとき、$m\times n$ の盤面に $a\times b$ ブロックによる切れ目のない敷き詰めが存在するための必要十分条件は、盤面がブロック一枚の大きさであるか、\Gone, \Gtwo, \textup{(G3$'$)} がすべて成り立つことである。
+\item $a=b$ のとき、切れ目のない敷き詰めが存在するための必要十分条件は、$m=n=a$、すなわち盤面がブロック一枚であることである。
+\end{enumerate}
+\end{theorem}
+
+\noindent
+最後に、面積が最小の盤面を決定する。
+
+\begin{corollary}[最小の面積は Scherer~\cite{Scherer} と Robinson~{\cite[p.~372]{Robinson}} による]\label{cor:minimal}
+$a,b$ を互いに素な正の整数で $a\ne b$ とする。$a\times b$ ブロックを二枚以上使う切れ目のない敷き詰めをもつ盤面のうち、面積が最小のものは $3ab\times(ab+a+b)$ と、その転置（縦と横を入れ替えた盤面）だけである。とくに、最小の面積は $3ab(ab+a+b)$ である。
+\end{corollary}
+
+\subsection{証明の方針}\label{sec:plan}
+
+\textbf{必要性}（第\ref{sec:nec}節）では、条件を一つずつ示す。
+\begin{itemize}
+\item \Gone は、マスに $1$, $-1$, $0$ の重みをうまくつけると、どのブロックの上でも重みの和が $0$ になることから出る（命題\ref{prop:G1}）。
+\item \Gtwo の考え方は次のとおりである。盤面の上端に、縦置きのブロックと横置きのブロックがどちらも接していて、それぞれの占める幅がどちらも $ab$ 以下で、横の切れ目はないとする。すると、この二つの部分は、下の行へ進んでも、それぞれが、同じ向きで上端のそろったブロックだけで埋まり続ける。そのため、二つの部分の境目の縦線が切れ目になる（補題\ref{lem:band}）。上端に一方の向きしか接しないときも、ブロック一枚の盤面でなければ切れ目ができる。したがって、盤面がブロック一枚でなく、切れ目もなければ、どちらかの幅は $ab$ より大きく、そこから $ax+by=n$ の正の整数解が二組以上得られる（命題\ref{prop:G2}）。$m$ については、縦と横を入れ替えて同じ議論をする。
+\item \Gthree は $1\times2$ ブロックの $6\times6$ の盤面だけにかかわる例外的な条件で、線の本数とブロックの枚数を比べて示す（命題\ref{prop:G3}）。
+\end{itemize}
+
+\textbf{十分性}（第\ref{sec:tools}--\ref{sec:one}節）では、切れ目のない敷き詰めの\textbf{基本形}を具体的に書き下し、それを広げる。広げる操作は一つだけで、盤面の右端にある柱（同じ向きのブロックを縦に一列に、高さ $ab$ まで積んだもの）を取り替えて、横幅を $b$ だけ増やす（補題\ref{lem:Eb}）。$a\ge2$ のときは、基本形の縦の長さを目標の盤面と等しくし、横幅を $b$ で割った余りも合わせておくので、あとは横幅を $b$ ずつ増やすだけでよい。$a=1$ のときは、縦と横を入れ替えて、同じ操作を縦にも使う。
+
+三つの条件は次のように使われる。\Gone は、どちらの辺が $a,b$ で割り切れるかによる場合分けを与える。これと \Gtwo を合わせると、それぞれの場合に $m$ と $n$ の下限が決まり（補題\ref{lem:bound}）、目標の盤面が基本形より小さくならないことがわかる。\Gthree が除くのは、$a=1$, $b=2$ のときに基本形から届かない $6\times6$ だけである。$a<b$ とし、必要なら縦と横を入れ替えると、出発点とする基本形は表\ref{tab:cases}のように決まる。定理\ref{thm:main}の証明は第\ref{sec:mainproof}節でまとめ、定理\ref{thm:general}は第\ref{sec:gcd}節、系\ref{cor:minimal}は第\ref{sec:minimal}節で導く。十分性の証明は、敷き詰めを作る手順にもなっているので、第\ref{sec:algo}節で、図をつけて一続きの手順にまとめる。
+
+\begin{table}[htbp]
+\centering\small
+\caption{十分性の場合分け（$a<b$）と、出発点とする基本形。$q\ge3$, $s\ge0$, $1\le e<b$。}\label{tab:cases}
+\begin{tabular}{@{}lllll@{}}
+\toprule
+$a,b$ & 割り切れる辺 & 基本形 & 盤面の大きさ & 結論\\
+\midrule
+$a\ge2$ & $ab\mid m$ & $D$（図\ref{fig:D}） & $qab\times(ab+a+b+as)$ & 命題\ref{prop:I}\\
+$a\ge2$ & $a\mid m$, $b\mid n$ & $E$（図\ref{fig:E}） & $(2ab+a+as)\times(2ab+b)$ & 命題\ref{prop:II}\\
+$a=1$, $b\ge3$ & $b\mid m$ & $F_1$, $F_2$（図\ref{fig:F}） & $3b\times(2b+e)$, $3b\times3b$ & 命題\ref{prop:one}\\
+$a=1$, $b=2$ & $2\mid mn$ & $F_1$（$e=1$）, 図\ref{fig:domino} (b) & $6\times5$, $6\times8$ & 命題\ref{prop:domino}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+主張のあいだの依存関係を図\ref{fig:dep}に示す。必要性の証明と十分性の証明は、どちらも第\ref{sec:prelim}節の補題を使うが、互いの結果は使わないので、どちらから読んでもよい。節ごとの仮定と、おもな記号は、第\ref{sec:prelim}節の終わりの一覧にまとめた。
+
+\begin{figure}[htbp]
+\centering
+\input{figs/dep.tex}
+\caption{主張の依存関係。矢印 $X\to Y$ は、本稿の $Y$ の証明で $X$ を使うことを表す。破線の枠から出る太い矢印は、枠の中の命題をすべて使うことを表す。太い枠の箱は主な結果である。補題\ref{lem:rep}, \ref{lem:bound}から出る矢印は、線が込み合うので灰色にした。意味はほかの矢印と同じである。例と注意、式、番号のない性質（転置や格子の性質など）は省いた。}
+\label{fig:dep}
+\end{figure}
+
+\subsection{先行研究と本稿の位置づけ}\label{sec:source}
+
+定理\ref{thm:main}は Graham~\cite{Graham} による。ただし原論文は、$1\times2$ のブロックの場合に証明の道筋を説明し、一般の場合の証明は難しくないとして読者に委ねている（p.~125）。$a,b$ が互いに素で $a,b\ge2$ の場合については、Robinson~\cite{Robinson} が、切れ目のない敷き詰めをもつ盤面をすべて与え、最小の面積も述べている（参照できたのは冒頭の2ページである。比較は第\ref{sec:robinson}節）。$a=1$ の場合の最小の面積は、Robinson によれば Scherer~\cite{Scherer} による。また、\Gone の必要性は de Bruijn の論文の Theorem~1~\cite{deBruijn}に含まれ、$1\times2$ の場合の判定は、Golomb の著書の第2版~\cite{Golomb2}にもあるとされる（要約による。第\ref{sec:golomb}節）。
+
+一般の $a\times b$ の場合を扱った先例は、Robinson の論文のほかにもある。台湾の中学生が2014年に科学展覧会に出品した作品~\cite{TwsfHigh}である（以下、台湾の作品と呼ぶ）。この作品は、互いに素な $2\le a<b$ の場合に必要性と十分性の両方を論じ、最小の盤面も与えている（第\ref{sec:twsf}節）。
+
+定理\ref{thm:main}も、系\ref{cor:minimal}の最小の面積も既知であり、本稿は定理にも証明の方法にも新しさを主張しない。提供するのは次の三つである。
+\begin{itemize}
+\item 定理\ref{thm:main}の、必要性と十分性の両方についての自己完結した証明。
+\item すべての正の整数 $a,b$ についての判定（定理\ref{thm:general}）と、面積が最小の盤面が転置を除いてただ一つであること（系\ref{cor:minimal}）の証明。どちらも、定理\ref{thm:main}があれば短い議論で済む。(G3$'$) を使った判定の形が先行文献にあるかどうかは確認できていない。最小の盤面がただ一つであることの先例は、第\ref{sec:twsf}節で述べる。
+\item 以上の結果と、敷き詰めを作る手順（第\ref{sec:algo}節）の、Lean~4 による形式的な証明（第\ref{sec:lean}節。検査の範囲と限界は第\ref{sec:checks}節）。
+\end{itemize}
+
+定理\ref{thm:main}の形式化の先例は、2026年12月に、fault-free, tiling, Graham と Lean, Isabelle, Coq などの語を組み合わせてウェブを検索した範囲では見つからなかった。網羅的な調査はしていない。
+
+先行研究との詳しい比較と、関連する研究の紹介は、第\ref{sec:compare}節にまとめる。本稿で確かめた範囲と限界、作成の経緯は付記に、それぞれの文献をどこまで確かめたかは参考文献の各項目に記した。
+
+\section{定義と準備}\label{sec:prelim}
+
+以下、$a,b,m,n$ は正の整数とする。$m\times n$ の\textbf{盤面}とは、マス $(i,j)$（$0\le i<m$, $0\le j<n$）の全体をいう。$i$ を行、$j$ を列と呼び、行は上から、列は左から数える。盤面の部分長方形は、盤面の大きさ $m\times n$ と同じく縦、横の順に、行の範囲と列の範囲を使って $\ro{y}{y'}\times\ro{x}{x'}$ と書く。これは $y\le i<y'$, $x\le j<x'$ を満たすマス $(i,j)$ の全体である。
+
+$a\times b$ ブロックの置き方は二通りある。
+\begin{itemize}
+\item \textbf{$\A$ 型}：横の長さが $a$、縦の長さが $b$。
+\item \textbf{$\B$ 型}：横の長さが $b$、縦の長さが $a$。
+\end{itemize}
+\begin{center}
+\begin{tikzpicture}[x=.42cm,y=-.42cm,font=\small]
+\filldraw[brick,fill=colA] (0,0) rectangle (2,3); \node at (1,1.5) {$\A$}; \node[above] at (1,0) {$a$}; \node[left] at (0,1.5) {$b$};
+\filldraw[brick,fill=colB] (7,.5) rectangle (10,2.5); \node at (8.5,1.5) {$\B$}; \node[above] at (8.5,.5) {$b$}; \node[left] at (7,1.5) {$a$};
+\end{tikzpicture}
+\end{center}
+第\ref{sec:tools}--\ref{sec:one}節では $a<b$ とするので、$\A$ 型は縦長、$\B$ 型は横長である（第\ref{sec:intro}節と図\ref{fig:domino}で縦置き、横置きと呼んだもの）。$a\times b$ の盤面にちょうど重なるのは、$\A$ 型ではなく $\B$ 型一枚である。$a=b$ のときは、この二つは同じ置き方である。ブロックが行 $r$ のマスを含むとき、そのブロックは行 $r$ に\textbf{かかる}という。
+
+\begin{definition}\label{def:tiling}
+\begin{enumerate}[label=(\arabic*)]
+\item ブロックの有限集合 $T$ が $m\times n$ の盤面の\textbf{敷き詰め}であるとは、どのブロックも盤面からはみ出さず、盤面のどのマスもちょうど一枚のブロックに覆われることをいう。
+\item $0<k<n$ とする。列 $k-1$ と列 $k$ の間の線を\textbf{縦線 $k$} という。$\ro{y}{y'}\times\ro{x}{x'}$ を覆うブロックが縦線 $k$ を\textbf{またぐ}とは、$x<k<x'$ であることをいう。\textbf{横線 $k$}（$0<k<m$）と、それをまたぐことも同様に定める。
+\item 敷き詰め $T$ のどのブロックにもまたがれない縦線または横線を、$T$ の\textbf{切れ目}という。切れ目が一本もない敷き詰めを\textbf{切れ目のない敷き詰め}という。
+\end{enumerate}
+\end{definition}
+
+行と列を入れ替える操作を\textbf{転置}という。転置すると、$m\times n$ の敷き詰めは $n\times m$ の敷き詰めになり、$\A$ 型と $\B$ 型、縦線と横線がそれぞれ入れ替わる。とくに、切れ目がないことは転置で保たれる。長さ $a,b$ は転置で変わらないので、$a<b$ などの $a,b$ についての仮定は、転置したあともそのまま使える。また、$a\times b$ ブロックと $b\times a$ ブロックは同じものであり、\Gone--\Gthree は $a,b$ の入れ替えでも $m,n$ の入れ替えでも変わらない。
+
+\begin{lemma}[Graham~{\cite[pp.~125--126]{Graham}}]\label{lem:rep}
+$a,b$ が互いに素であるとき、$ax+by=n$ が正の整数解を二組以上もつことと、$n=ab+ax+by$ となる正の整数 $x,y$ が存在することは同値である。
+\end{lemma}
+\begin{proof}
+$n=ab+ax+by$（$x,y\ge1$）ならば、$(x+b,\,y)$ と $(x,\,y+a)$ は異なる二組の正の解である。
+逆に、$(x_1,y_1)\ne(x_2,y_2)$ を正の解とする。$x_1=x_2$ なら $y_1=y_2$ となるので $x_1\neq x_2$ であり、$x_1>x_2$ としてよい。$a(x_1-x_2)=b(y_2-y_1)$ であり、$a,b$ は互いに素なので $b\mid x_1-x_2$、したがって $x_1\ge x_2+b$ である。このとき $n=ab+a(x_1-b)+by_1$ で、$x_1-b\ge x_2\ge1$ である。
+\end{proof}
+
+補題\ref{lem:rep}を使うと、割り切れる辺に応じて、盤面の大きさの下限もわかる。
+
+\begin{lemma}[盤面の大きさの下限]\label{lem:bound}
+$a,b$ が互いに素で、\Gtwo が成り立つとする。
+\begin{enumerate}[label=\textup{(\arabic*)}]
+\item $m\ge ab+a+b$, $n\ge ab+a+b$ である。
+\item $ab\mid m$ ならば $m\ge3ab$ である。
+\item $a\mid m$ ならば $m\ge2ab+a$ であり、$b\mid n$ ならば $n\ge2ab+b$ である。
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+補題\ref{lem:rep}により、$m=ab+ax+by$ となる正の整数 $x,y$ がある。$n$ についても同様なので、(1) が成り立つ。
+
+(2) $m=k\cdot ab$ とおくと、$m>ab$ から $k\ge2$ である。$k=2$ なら $ax+by=ab$ から $b\mid ax$、したがって $b\mid x$ となり、$ax\ge ab$ である。一方、$by>0$ なので $ax=ab-by<ab$ であり、矛盾する。よって $k\ge3$ である。
+
+(3) $a\mid m$ から $a\mid by$、したがって $a\mid y$ なので $y\ge a$ であり、$m\ge ab+a+ab$ である。$n$ については、$a$ と $b$ の役割を入れ替えればよい。
+\end{proof}
+
+補題\ref{lem:bound}の (1) から、定理\ref{thm:main}の (i) と (ii) は両立しない。(i) なら $m,n\le\max(a,b)<ab+a+b$ となるからである。
+
+\begin{lemma}[$1\times1$ の場合]\label{lem:one}
+$1\times1$ のブロックを二枚以上使う敷き詰めには、必ず切れ目がある。
+\end{lemma}
+\begin{proof}
+ブロックが二枚以上なら $mn\ge2$ なので、盤面の内側を通る線が少なくとも一本ある。$1\times1$ のブロックはどの線もまたがないので、その線は切れ目になる。
+\end{proof}
+
+\begin{remark}\label{rem:one}
+定理\ref{thm:main}では $a=b=1$ の場合を除いた。Graham~\cite[p.~124]{Graham} も、切れ目のない敷き詰めがブロック一枚の自明なものに限られることを理由に、この場合を除いている。除かなければ、定理の文は成り立たない。たとえば $m=n=3$ のとき、\Gone と \Gthree は明らかに成り立ち、$x+y=3$ は二組の正の解 $(1,2),(2,1)$ をもつので \Gtwo も成り立つが、補題\ref{lem:one}により切れ目のない敷き詰めはない。なお $a,b$ が互いに素なら、$a=b$ となるのは $a=b=1$ の場合だけである。
+\end{remark}
+
+\textbf{\Gtwo の計算による判定。}
+補題\ref{lem:rep}の条件は、次のように計算で判定できる（この判定は、次の注意\ref{rem:big}と、第\ref{sec:algo}節の手順2と表\ref{tab:algo}で使う。第\ref{sec:nec}節から第\ref{sec:main}節までの証明では使わない）。$a,b$ を互いに素とし、整数 $l$ に対して、$ax\equiv l\pmod b$ を満たす最小の正の整数 $x$ を $\xi(l)$ と書く。$1\le\xi(l)\le b$ である。$l=ab+ax+by$ となる正の整数 $x,y$ があれば、$ax\equiv l\pmod b$ である。$a,b$ は互いに素なので、この合同式を満たす $x$ は $b$ を法として一通りに決まる。よって、$0$ 以上の整数 $k$ を使って $x=\xi(l)+bk$ と書ける。このとき $l-ab-a\,\xi(l)=b(y+ak)>0$ である。逆に、$l-ab-a\,\xi(l)$ は $b$ の倍数なので、これが正なら、$x=\xi(l)$, $y=(l-ab-a\,\xi(l))/b$ が $l=ab+ax+by$ を満たす正の整数になる。したがって、補題\ref{lem:rep}により、$ax+by=l$ が正の整数解を二組以上もつための必要十分条件は
+\begin{equation}\label{eq:test}
+l-ab-a\,\xi(l)>0
+\end{equation}
+である。
+
+\begin{remark}[両辺が $2ab$ より大きい盤面]\label{rem:big}
+この注意は、判定の式 \eqref{eq:test} からすぐにわかることを述べるもので、あとの証明では使わない。$a,b$ を互いに素とする。$m$ と $n$ がどちらも $2ab$ より大きければ、\Gtwo は必ず成り立つ。$\xi(n)\le b$ なので、$n>2ab$ なら $n-ab-a\,\xi(n)\ge n-2ab>0$ となり、式 \eqref{eq:test} が成り立つからである（$m$ についても同じである）。したがって、$a\ne b$ なら、このような盤面では、定理\ref{thm:main}の判定は \Gone と \Gthree だけで決まる。一方、$n=2ab$ のときは、$\xi(2ab)=b$ なので式 \eqref{eq:test} は成り立たない。つまり、正の整数解を二組以上もたない最大の長さは、ちょうど $2ab$ である（解の個数についての既知の事実との関係は、第\ref{sec:known}節で述べる）。
+\end{remark}
+
+\Needspace*{8\baselineskip}
+\phantomsection\addcontentsline{toc}{subsection}{\protect\numberline{}仮定と記号の一覧}
+\subsection*{仮定と記号の一覧}
+
+$m,n$ はいつも正の整数である。$a,b$ についての仮定は節ごとに違うので、次にまとめる。それぞれの節の初めにも述べる。
+\begin{center}\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+節 & $a,b$ についての仮定\\
+\midrule
+第\ref{sec:prelim}節 & 正の整数。互いに素であることは、補題ごとに仮定する\\
+第\ref{sec:nec}節 & 互いに素で $a\ne b$\\
+第\ref{sec:tools}節 & 互いに素で $a<b$\\
+第\ref{sec:two}節 & 互いに素で $2\le a<b$\\
+第\ref{sec:one}節 & $a=1$, $b\ge2$\\
+第\ref{sec:mainproof}, \ref{sec:minimal}節 & 互いに素で $a\ne b$（$a<b$ は仮定しない）\\
+第\ref{sec:gcd}節、第\ref{sec:algo}節 & 正の整数（互いに素な場合に直して扱う）\\
+\bottomrule
+\end{tabular}
+\end{center}
+\Needspace*{14\baselineskip}
+\noindent
+おもな記号と用語は、次のとおりである。
+\begin{center}\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+記号、用語 & 意味 & 定義した場所\\
+\midrule
+\Gone--\Gthree, (G3$'$) & 判定の条件 & 第\ref{sec:intro}節\\
+$m\times n$ の盤面 & 縦 $m$、横 $n$ のマスの全体。マス $(i,j)$ は行 $i$、列 $j$ & 第\ref{sec:prelim}節\\
+$\A$ 型、$\B$ 型 & ブロックの置き方。$a<b$ なら縦長と横長 & 第\ref{sec:prelim}節\\
+$\ro{y}{y'}\times\ro{x}{x'}$ & 行 $y,\dots,y'-1$ と列 $x,\dots,x'-1$ の長方形 & 第\ref{sec:prelim}節\\
+縦線 $k$、横線 $k$ & 列 $k-1$ と列 $k$ の間の線、行 $k-1$ と行 $k$ の間の線 & 第\ref{sec:prelim}節\\
+切れ目 & どのブロックにもまたがれない縦線または横線 & 第\ref{sec:prelim}節\\
+かかる、またぐ & ブロックが行のマスを含むこと、線の両側に及ぶこと & 第\ref{sec:prelim}節\\
+転置 & 行と列を入れ替える操作 & 第\ref{sec:prelim}節\\
+$T$ & 敷き詰め（$T'$ は、その場で $T$ から作る別の敷き詰め） & 第\ref{sec:prelim}節\\
+$\xi(l)$ & $ax\equiv l\pmod b$ を満たす最小の正の整数 $x$ & 第\ref{sec:prelim}節\\
+$x_r$, $y_r$ & 行 $r$ にかかる $\A$ 型の枚数、$\B$ 型の枚数 & 第\ref{sec:nec}節\\
+種類 & ブロックの型と上端の行の組 & 第\ref{sec:nec}節\\
+$c$ & $ab$ & 第\ref{sec:tools}節\\
+格子、継ぎ目 & 同じ型のブロックをそろえて並べたものと、その中の境目の線 & 第\ref{sec:tools}節\\
+柱 & $\A$ 型 $a$ 枚、または $\B$ 型 $b$ 枚を縦に積んだ、高さ $c$ の一列 & 第\ref{sec:tools}節\\
+$r$, $t$ & 取り除く柱の上端の行、柱を取り替える回数 & 第\ref{sec:tools}, \ref{sec:two}節\\
+$D$, $E$, $F_1$, $F_2$ & 基本形（出発点とする切れ目のない敷き詰め） & 第\ref{sec:two}, \ref{sec:one}節\\
+$q$, $s$ & 基本形の盤面を決める整数（$q\ge3$ は $D$ のみ、$s\ge0$。表\ref{tab:cases}） & 第\ref{sec:two}節\\
+$e$ & 基本形 $F_1$ の横幅 $2b+e$ の余り（$1\le e<b$） & 第\ref{sec:one}節\\
+$d$ & $a,b$ の最大公約数（ほかの節では、その場で定める整数） & 第\ref{sec:gcd}, \ref{sec:algo}節\\
+置いた回数 & 基本形の枚数に、柱の取り替えで新しく置く枚数を足した数 & 第\ref{sec:algo}節\\
+\bottomrule
+\end{tabular}
+\end{center}
+$r$ は、第\ref{sec:prelim}節と第\ref{sec:nec}節では、行の番号を表す。$q$ は、補題\ref{lem:band}と命題\ref{prop:G3}の証明では、その場で定める枚数を表し、命題\ref{prop:one}の証明では、$m=bq$ となる整数を表す。$e$ は、同じ証明では $e=b$ も許し、そのときは基本形 $F_2$ を使う。$x,y$ は、長方形の列と行の番号、方程式 $ax+by=n$ の解、枚数 $x_r,y_r$ の三つに使う。「回数」という語は、柱を取り替える回数 $t$ と、第\ref{sec:algo}節で定める置いた回数（ブロック一枚の盤面では $1$）の二つに使う。
+
+英語の文献では、ブロックは brick または tile、盤面は rectangle、切れ目は fault または fault line と呼ばれることが多い。格子、継ぎ目、柱、基本形は、本稿だけの用語である。
+
+\section{必要性}\label{sec:nec}
+
+この節では $a,b$ を互いに素で $a\neq b$ とし、$T$ を $m\times n$ の盤面の敷き詰めとする。
+
+\subsection{条件 (G1)}
+
+\begin{proposition}[de Bruijn~{\cite[Theorem~1]{deBruijn}}]\label{prop:G1}
+$a,b$ を互いに素で $a\neq b$ とする。$m\times n$ の盤面に（切れ目があってもよい）敷き詰めが存在すれば、\Gone が成り立つ。
+\end{proposition}
+\begin{proof}
+$b$ について示す。$b=1$ なら明らかなので、$b\ge2$ とする。整数 $i$ の重み $w(i)$ を、$i$ を $b$ で割った余りが $0$ なら $1$、$b-1$ なら $-1$、それ以外なら $0$ と定め、マス $(i,j)$ に重み $w(i)w(j)$ をつける。長方形に含まれるマスの重みの和は、行の番号の重みの和と、列の番号の重みの和の積である。続いた $b$ 個の整数の重みの和は $0$ で、どのブロックも縦か横の長さが $b$ なので、一枚のブロックが覆うマスの重みの和は $0$ である。よって、盤面全体の重みの和も $0$ である。
+
+一方、$w(0)+w(1)+\dots+w(m-1)$ は、$b\mid m$ なら $0$、$b\nmid m$ なら $1$ である。$b\nmid m$ のとき、最後の半端な行の番号には、余りが $0$ のものが一つあり、余りが $b-1$ のものはないからである。列についても同じである。よって、$b\nmid m$ かつ $b\nmid n$ なら、盤面全体の重みの和は $1\cdot1=1$ となり、矛盾する。$a$ については、上の議論の $b$ を $a$ に置き換えればよい。
+\end{proof}
+
+この証明では、$a,b$ が互いに素であることは使っていない。使ったのは、どのブロックも一辺が $b$ であることだけである。続いた $b$ 個の整数の重みの和が $0$ なら、$b$ の倍数個でも $0$ である。だから、少なくとも一辺が $b$ の倍数であれば足りる。したがって、同じ証明で次のこともわかる。「$d$ を正の整数とする。$m\times n$ の盤面を、どれも少なくとも一辺が $d$ の倍数である長方形（大きさはまちまちでよい）に分けられれば、$d\mid m$ または $d\mid n$ である。」同じ重みによる証明の先例と、de Bruijn の定理との関係は、第\ref{sec:known}節で述べる。
+
+\subsection{条件 (G2)}
+
+行 $r$ にかかる $\A$ 型の枚数を $x_r$、$\B$ 型の枚数を $y_r$ とする。行 $r$ の $n$ 個のマスを数えると
+\begin{equation}\label{eq:row}
+ax_r+by_r=n\qquad(0\le r<m).
+\end{equation}
+
+ブロックの\textbf{種類}とは、型（$\A$ か $\B$）と上端の行の組のことをいう。同じ種類のブロックは、同じ行の範囲を占める。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=.5cm,y=-.5cm,font=\small]
+\begin{scope}
+\clip (-.05,-.05) rectangle (12.05,7);
+\foreach \x in {0,2,4} \filldraw[brick,fill=colA] (\x,0) rectangle +(2,3);
+\foreach \x in {0,3} \filldraw[brick,fill=colB] (\x,3) rectangle +(3,2);
+\foreach \x in {0,2,4} \filldraw[brick,fill=colA] (\x,5) rectangle +(2,3);
+\foreach \x in {6,9} \foreach \y in {0,2} \filldraw[brick,fill=colB] (\x,\y) rectangle +(3,2);
+\foreach \x in {6,8,10} \filldraw[brick,fill=colA] (\x,4) rectangle +(2,3);
+\end{scope}
+\draw[line width=.9pt] (0,7)--(0,0)--(12,0)--(12,7);
+\draw[dashed,line width=1.2pt,red!80!black] (6,-.5)--(6,7.6);
+\draw[decorate,decoration={brace,amplitude=4pt}] (0,-.25)--(5.85,-.25) node[midway,above=4pt] {$C_{\A}$（幅 $ax_0\le ab$）};
+\draw[decorate,decoration={brace,amplitude=4pt}] (6.15,-.25)--(12,-.25) node[midway,above=4pt] {$C_{\B}$（幅 $by_0\le ab$）};
+\end{tikzpicture}
+\caption{補題\ref{lem:band}の証明 (2) の説明（$a=2$, $b=3$、$x_0=3$, $y_0=2$ の場合の、盤面の上のほう）。$C_{\A}$ は行 $0$ で $\A$ 型が覆う列の全体、$C_{\B}$ は行 $0$ で $\B$ 型が覆う列の全体である。左半分と右半分は、それぞれ、どの行でも一種類のブロックだけで埋まっている。一方の種類が終わるたびに、その幅をちょうど埋める次の種類に替わる。幅が $ab$ 以下なので二つの型を混ぜて埋めることはできず、境目の縦線（赤い破線）が最後まで残る。図では $C_{\A}$ と $C_{\B}$ が左右に分かれているが、一般には入り交じっていてもよい。そのときは、$C_{\A}$ の列と $C_{\B}$ の列が隣り合う所の縦線が残る。}
+\label{fig:band}
+\end{figure}
+
+\begin{lemma}[Robinson~{\cite[Lemma~1]{Robinson}} と同じ考え方による]\label{lem:band}
+$a,b$ を互いに素で $a\neq b$ とし、$T$ を $m\times n$ の盤面の敷き詰めとする。$T$ に切れ目がなく、盤面がブロック一枚の大きさでなければ、行 $0$ にかかるブロックの枚数について、$x_0,y_0\ge1$ であり、さらに $x_0>b$ または $y_0>a$ である。
+\end{lemma}
+\begin{proof}
+\textbf{(1) $x_0,y_0\ge1$ であること。} 行 $0$ に一つの型だけがかかるとする。その縦の長さを $h$ とすると、それらのブロックは行の範囲 $\ro{0}{h}$ のマスをすべて覆い、どれも行 $h-1$ で終わる。$h<m$ なら、横線 $h$ をまたぐブロックは行 $h-1$ のマスを含むので、これらのどれかでなければならないが、どれも横線 $h$ をまたがない。よって横線 $h$ が切れ目になり、矛盾する。$h=m$ なら、$T$ は同じ型のブロックを横一列に並べたものである。二枚以上あれば隣り合う二枚の間の縦線が切れ目になるので、ブロックは一枚だけである。これは仮定に反する。
+
+\smallskip\noindent
+\textbf{(2) $x_0>b$ または $y_0>a$ であること。} $x_0\le b$ かつ $y_0\le a$ と仮定して、矛盾を導く。行 $0$ で $\A$ 型が覆う列の全体を $C_{\A}$、$\B$ 型が覆う列の全体を $C_{\B}$ とする。二つを合わせると盤面の列の全体になり、共通の列はない。列の数は $|C_{\A}|=ax_0\le ab$, $|C_{\B}|=by_0\le ab$ である。次の主張を、$r$ についての帰納法で示す（図\ref{fig:band}）。
+\begin{quote}
+$(*)$ 行 $r$ で $C_{\A}$ の列を覆うブロックは、どれも同じ種類である。$C_{\B}$ の列を覆うブロックも、どれも同じ種類である。そして、この二つの種類は異なる。
+\end{quote}
+$r=0$ では明らかである。行 $r$ で $(*)$ が成り立ち、$r+1<m$ とする。同じ種類のブロックは同じ行で終わる。横線 $r+1$ は切れ目でないので、二つの種類の少なくとも一方は行 $r+1$ に続く。両方が続くなら、行 $r+1$ でも $(*)$ が成り立つ。
+
+一方だけが続くとし、終わったほうの列の全体を $W$ とする（$W$ は $C_{\A}$ か $C_{\B}$ である）。$W$ 以外の列は、続くほうのブロックが行 $r+1$ でも覆っている。よって、行 $r+1$ で $W$ の列を覆うブロックは、$W$ の列だけを覆い、上端はどれも行 $r+1$ である。このうち $\A$ 型を $p$ 枚、$\B$ 型を $q$ 枚とすると、$|W|=ap+bq$ である。$W=C_{\A}$ なら、$a\mid|W|$ から $a\mid bq$、したがって $a\mid q$ である。$q\ge1$ なら $bq\ge ab\ge|W|$ なので、$p=0$ となる。$W=C_{\B}$ なら、$b\mid|W|$ から同じように、$p\ge1$ なら $q=0$ となる。いずれにしても、$W$ の列を覆うブロックはどれも同じ種類である。続くほうの種類とは、上端の行が違うので異なる。よって、行 $r+1$ でも $(*)$ が成り立つ。
+
+$(*)$ により、$C_{\A}$ の列と $C_{\B}$ の列の両方を覆うブロックはない。(1) から $C_{\A}$ も $C_{\B}$ も空でないので、隣り合う二つの列で、一方が $C_{\A}$ に、他方が $C_{\B}$ に入るものがある。その間の縦線をまたぐブロックはないので、この縦線が切れ目になり、矛盾する。
+\end{proof}
+
+\begin{proposition}\label{prop:G2}
+$a,b$ を互いに素で $a\neq b$ とし、$T$ を $m\times n$ の盤面の敷き詰めとする。$T$ に切れ目がなく、盤面がブロック一枚の大きさでなければ、\Gtwo が成り立つ。
+\end{proposition}
+\begin{proof}
+式 \eqref{eq:row} により $n=ax_0+by_0$ である。補題\ref{lem:band}により、$x_0>b$ であるか、$y_0>a$ である。前者なら
+\[
+n=ab+a(x_0-b)+by_0\qquad(x_0-b\ge1,\ y_0\ge1)
+\]
+となり、後者なら $n=ab+ax_0+b(y_0-a)$（$x_0\ge1$, $y_0-a\ge1$）となる。よって補題\ref{lem:rep}により、$ax+by=n$ は正の整数解を二組以上もつ。$T$ を転置して同じ議論をすると、$m$ についても従う。
+\end{proof}
+
+\subsection{条件 (G3)}
+
+\begin{proposition}[Golomb, Jewett；{\cite[p.~123]{Graham}}, {\cite[第2章]{Golomb2}}]\label{prop:G3}
+$1\times2$ ブロックによる $6\times6$ の盤面の敷き詰めには、必ず切れ目がある。
+\end{proposition}
+\begin{proof}
+切れ目のない敷き詰めがあったとする。$0<k<6$ とし、縦線 $k$ をまたぐブロックが $p$ 枚あるとする。縦線 $k$ の左側には $6k$ 個のマスがある。左側だけに収まるブロックが $q$ 枚あるとする。これらは二マスずつ、縦線 $k$ をまたぐブロックは一マスずつを左側に占めるので、$6k=2q+p$ である。よって $p=2(3k-q)$ は偶数である。$p=0$ なら縦線 $k$ が切れ目になるので、$p\ge1$ である。$p$ は偶数なので $1$ ではなく、$p\ge2$ を得る。横線についても同じである。盤面の内側を通る縦線と横線は合わせて $10$ 本あり、そのどれも二枚以上のブロックにまたがれる。一枚のブロックがまたぐ線はちょうど一本なので、異なる線をまたぐブロックは異なる。よって、ブロックは $2\times10=20$ 枚以上必要である。しかしブロックは $36/2=18$ 枚しかない。これは矛盾である。
+\end{proof}
+
+命題\ref{prop:G1}, \ref{prop:G2}, \ref{prop:G3}により、切れ目のない敷き詰めが存在し、盤面がブロック一枚の大きさでなければ、\Gone, \Gtwo, \Gthree が成り立つ。これで定理\ref{thm:main}の必要性が示された。
+
+\section{十分性の道具}\label{sec:tools}
+
+この節から第\ref{sec:one}節まで、$a<b$ とし、$a,b$ は互いに素とする。$c=ab$ とおく。$a,b$ の両方で割り切れる整数は $ab$ の倍数なので、次が成り立つ。これをくり返し使う。
+\begin{equation}\label{eq:nocommon}
+\text{$0<d<c$ ならば、$a\nmid d$ または $b\nmid d$ である。}
+\end{equation}
+また、$a<b$ なので $b\nmid a$ である。$a\ge2$ ならば、$a,b$ は互いに素なので $a\nmid b$ である。
+
+\subsection{格子}
+
+長方形を同じ型のブロックだけで縦横にそろえて埋めたものを、$\A$ 型または $\B$ 型の\textbf{格子}という。長方形 $\ro{y}{y'}\times\ro{x}{x'}$ は、$a\mid x'-x$ かつ $b\mid y'-y$ なら $\A$ 型の格子で、$b\mid x'-x$ かつ $a\mid y'-y$ なら $\B$ 型の格子で埋められる。格子のどれかのブロックが線をまたぐとき、その\textbf{格子が線をまたぐ}という。長方形を格子で埋めたときは、その長方形が線をまたぐともいう。格子の中で隣り合うブロックの間を通る線を、格子の\textbf{継ぎ目}と呼ぶ。継ぎ目は一つの格子の中だけの話で、同じ線をほかの所のブロックがまたげば、盤面の切れ目にはならない。空でない長方形の内側を通る線のうち、継ぎ目でないものは格子にまたがれる。すなわち次が成り立つ。
+\begin{itemize}
+\item $\A$ 型の格子は、縦線 $k$（$x<k<x'$, $a\nmid k-x$）と横線 $k$（$y<k<y'$, $b\nmid k-y$）をまたぐ。
+\item $\B$ 型の格子は、縦線 $k$（$x<k<x'$, $b\nmid k-x$）と横線 $k$（$y<k<y'$, $a\nmid k-y$）をまたぐ。
+\end{itemize}
+高さ $c$ の\textbf{柱}とは、$\A$ 型 $a$ 枚、または $\B$ 型 $b$ 枚を縦に一列に積んだものをいう。
+
+\subsection{右端の柱の取り替え}
+
+切れ目のない敷き詰めの右端にある柱を取り替えて、盤面の横幅を $b$ だけ広げる操作を用意する（図\ref{fig:surgery}）。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=.36cm,y=-.36cm,font=\footnotesize]
+% E_b
+\begin{scope}
+\fill[black!7] (0,0) rectangle (5,12); \filldraw[brick,fill=colA] (3,4) rectangle (5,10);
+\foreach \y in {7} \draw[brick] (3,\y)--(5,\y);
+\draw[line width=.9pt] (0,0) rectangle (5,12);
+\node at (1.5,2) {$T$}; \node[lab] at (4,7) {$U$}; \node[below] at (4,12) {$a$};
+\foreach \y/\t in {4/r,10/r+c} \draw[line width=.3pt,densely dotted] (3,\y)--(0,\y) node[left] {$\t$};
+\draw[-{Latex}] (5.9,6)--(7.5,6);
+\draw[line width=.3pt] (3,0)--(3,-.5) node[above,inner sep=1pt] {\scriptsize $n{-}a$};\draw[line width=.3pt] (5,0)--(5,-.5) node[above,inner sep=1pt] {\scriptsize $n$};
+\end{scope}
+\begin{scope}[xshift=3.05cm]
+\fill[black!7] (0,0) rectangle (5,12);
+\filldraw[brick,fill=colB] (3,4) rectangle (6,10); \foreach \y in {6,8} \draw[brick] (3,\y)--(6,\y);
+\filldraw[brick,fill=colA] (6,4) rectangle (8,10); \draw[brick] (6,7)--(8,7);
+\filldraw[brick,fill=colB] (5,0) rectangle (8,4); \draw[brick] (5,2)--(8,2);
+\filldraw[brick,fill=colB] (5,10) rectangle (8,12);
+\draw[line width=.9pt] (0,0) rectangle (8,12);
+\node at (1.5,6) {$T\!\setminus\! U$}; \node[below] at (4.5,12) {$b$}; \node[below] at (7,12) {$a$};
+\draw[line width=.3pt] (3,12)--(3,12.6) (6,12)--(6,12.6) (8,12)--(8,12.6);
+\draw[line width=.3pt] (3,0)--(3,-.5) node[above,inner sep=1pt] {\scriptsize $n{-}a$};\draw[line width=.3pt] (6,0)--(6,-1.7) node[above,inner sep=1pt] {\scriptsize $n{-}a{+}b$};
+\draw[dashed,line width=.8pt] (6,0)--(6,12);
+\draw[line width=.3pt] (5,0)--(5,-.5) node[above,inner sep=1pt] {\scriptsize $n$};\draw[line width=.3pt] (8,0)--(8,-.5) node[above,inner sep=1pt] {\scriptsize $n{+}b$};
+\end{scope}
+\end{tikzpicture}
+\caption{右端の柱の取り替え（補題\ref{lem:Eb}。$a=2$, $b=3$ の場合）。青が $\A$ 型、橙が $\B$ 型。$U$ は取り除く柱で、灰色の部分は変えない。黒い破線は縦線 $n-a+b$ で、新しい二つの柱の境目だが、柱の上と下に新しく置く $\B$ 型がまたぐ。}
+\label{fig:surgery}
+\end{figure}
+
+\Needspace*{9\baselineskip}
+\begin{lemma}[横幅を $b$ 広げる]\label{lem:Eb}
+$a<b$ を互いに素とし、$c=ab$ とおく。$T$ を $m\times n$ の盤面の切れ目のない敷き詰めとし、$a\mid m$, $m>c$ とする。$a\mid r$ である $r$ について、$T$ が右端の長方形 $\ro{r}{r+c}\times\ro{n-a}{n}$ に $\A$ 型の柱 $U$ を含むとする（$U$ は盤面に含まれるので、$r+c\le m$ である）。このとき、$m\times(n+b)$ の盤面の切れ目のない敷き詰め $T'$ で、次を満たすものがある。
+\begin{enumerate}[label=\textup{(E\arabic*)},leftmargin=3.2em]
+\item $T'$ は $U$ 以外の $T$ のブロックをすべて含む。とくに $T$ の $\B$ 型のブロックをすべて含む。
+\item $T'$ は右端の長方形 $\ro{r}{r+c}\times\ro{n+b-a}{n+b}$ に $\A$ 型の柱を含む。
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+$T$ から $U$ を取り除き、$\ro{r}{r+c}\times\ro{n-a}{n+b}$ を、左から $\B$ 型の柱（幅 $b$）、$\A$ 型の柱（幅 $a$）の順に埋める（図\ref{fig:surgery}）。残りの $\ro{0}{r}\times\ro{n}{n+b}$ と $\ro{r+c}{m}\times\ro{n}{n+b}$（以下、上下の帯と呼ぶ）は、高さがどちらも $a$ の倍数なので $\B$ 型の格子で埋める。これは敷き詰めであり、結論の (E1), (E2) を満たす。切れ目がないことを確かめる。
+
+\emph{縦線 $k$。} $U$ のブロックは縦線 $k\le n-a$ をまたがないので、$k\le n-a$ なら $T\setminus U$ のブロックがまたぐ。$n-a<k<n-a+b$ なら、新しい $\B$ 型の柱がまたぐ。$k=n-a+b$ のとき、$a<b$ から $n<k<n+b$ である。$m>c$ なので上下の帯の少なくとも一方は空でなく、その $\B$ 型がまたぐ。$n-a+b<k<n+b$ なら、新しい $\A$ 型の柱がまたぐ。
+
+\emph{横線 $k$。} $k\le r$ または $k\ge r+c$ なら、$U$ のブロックは横線 $k$ をまたがないので、$T\setminus U$ のブロックがまたぐ。$r<k<r+c$ のときは式 \eqref{eq:nocommon} から $a\nmid k-r$ または $b\nmid k-r$ である。前者なら新しい $\B$ 型の柱が、後者なら新しい $\A$ 型の柱がまたぐ。
+\end{proof}
+
+\section{\texorpdfstring{十分性：$a\ge2$ の場合}{十分性：a ≥ 2 の場合}}\label{sec:two}
+
+この節では $2\le a<b$ とする。このとき $a<b<c$ であり、以下で線が格子の内側を通ることや、行の範囲の区切りが正しい順に並ぶことは、この不等式からわかる。また、$c$ は $a$ でも $b$ でも割り切れ、第\ref{sec:tools}節の初めに述べたように $a\nmid b$, $b\nmid a$ である。よって、整数 $i$ について $ai-b$ は $a$ で割り切れず、$bi-a$ は $b$ で割り切れない。線が格子の継ぎ目に当たらないことを確かめるとき、これをくり返し使う。
+
+\Gone と \Gtwo が成り立つとする。\Gone により、必要なら転置して、次の少なくとも一方が成り立つとしてよい。両方が成り立つときは、どちらを使ってもよい。
+\begin{itemize}
+\item \textbf{場合 I}：$ab\mid m$。（$a$ と $b$ が同じ辺を割り切るとき。互いに素なので積も割り切る。）
+\item \textbf{場合 II}：$a\mid m$ かつ $b\mid n$。
+\end{itemize}
+どちらの場合も、縦の長さがはじめから $m$ に等しい基本形を書き下し、補題\ref{lem:Eb}で横幅を $n$ まで広げる。
+
+\subsection{場合 I}
+
+基本形 $D$ の盤面は、縦が $qc$（$q\ge3$）、横が $n_0=c+a+b+as$（$s\ge0$）である。幅 $c$ の部分は、$\A$ 型 $b$ 枚でも $\B$ 型 $a$ 枚でも埋められる。$D$ では、この二通りの埋め方を行によって切り替え、余りの幅 $a$ の部分と幅 $b$ の部分の位置を左右にずらす。すると、同じ線の上に継ぎ目がそろわなくなる。
+
+\Needspace*{4\baselineskip}
+\begin{lemma}[基本形 $D$]\label{lem:D}
+$2\le a<b$ を互いに素とし、$c=ab$ とおく。$q\ge3$, $s\ge0$ とし、$n_0=c+a+b+as$ とおく。表\ref{tab:D}の格子は、$qc\times n_0$ の盤面の切れ目のない敷き詰めを与える（図\ref{fig:D}）。また、その右端の長方形 $\ro{(q-1)c}{qc}\times\ro{n_0-a}{n_0}$ には、$\A$ 型の柱がある。
+\end{lemma}
+
+\begin{table}[htbp]
+\centering\small
+\caption{基本形 $D$。盤面は $qc\times n_0$, $c=ab$, $n_0=c+a+b+as$, $q\ge3$, $s\ge0$。$s=0$ のとき $P_5$ は空である。}\label{tab:D}
+\begin{tabular}{@{}c c l l@{\hspace{10mm}}c c l l@{}}
+\toprule
+ & 型 & 行の範囲 & 列の範囲 & & 型 & 行の範囲 & 列の範囲\\
+\midrule
+$P_1$&$\A$&$\ro{0}{c}$&$\ro{0}{a}$ & $P_7$&$\B$&$\ro{c}{qc}$&$\ro{0}{b}$\\
+$P_2$&$\B$&$\ro{0}{c}$&$\ro{a}{a+b}$ & $P_8$&$\A$&$\ro{c}{c+b}$&$\ro{b}{a+b}$\\
+$P_3$&$\A$&$\ro{0}{b}$&$\ro{a+b}{n_0}$ & $P_9$&$\B$&$\ro{c+b}{(q-1)c+b}$&$\ro{b}{b+c}$\\
+$P_4$&$\B$&$\ro{b}{b+c}$&$\ro{a+b}{a+c}$ & $P_{10}$&$\A$&$\ro{c+b}{(q-1)c+b}$&$\ro{b+c}{n_0}$\\
+$P_5$&$\A$&$\ro{b}{b+c}$&$\ro{a+c}{n_0-b}$ & $P_{11}$&$\A$&$\ro{(q-1)c+b}{qc}$&$\ro{b}{n_0}$\\
+$P_6$&$\B$&$\ro{b}{b+c}$&$\ro{n_0-b}{n_0}$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\begin{tabular}{@{}c@{\hspace{16mm}}c@{}}
+\input{figs/D0.tex} & \input{figs/D.tex}\\[3pt]
+{\small (a) $q=3$, $s=0$：$18\times11$} & {\small (b) $q=4$, $s=1$：$24\times13$}
+\end{tabular}
+\caption{基本形 $D$（$a=2$, $b=3$）。青が $\A$ 型、橙が $\B$ 型で、数字 $i$ は $P_i$ を表す。(a) では $P_5$ が空である。(b) では、横に $as=2$ だけ広い分を $P_3$, $P_5$, $P_{10}$, $P_{11}$ が、縦に長い分を $P_7$, $P_9$, $P_{10}$ が受けもつ。}\label{fig:D}
+\end{figure}
+
+\begin{proof}
+各長方形が指定された型の格子で埋められることは、辺の長さからわかる。たとえば、$P_3$ の幅は $c+as=a(b+s)$、$P_4$ の幅は $c-b=b(a-1)$、$P_{10}$ の幅は $a(s+1)$、$P_{11}$ の高さは $c-b=b(a-1)$、幅は $c+a+as=a(b+1+s)$ である。行の範囲を区切ると、かかる長方形は左から順に次のとおりで、どの行でも列が重なりなく覆われる。
+\[
+\begin{array}{ll@{\qquad}ll}
+\ro{0}{b}: & P_1,P_2,P_3 & \ro{b}{c}: & P_1,P_2,P_4,P_5,P_6\\
+\ro{c}{c+b}: & P_7,P_8,P_4,P_5,P_6 & \ro{c+b}{(q-1)c+b}: & P_7,P_9,P_{10}\\
+\ro{(q-1)c+b}{qc}: & P_7,P_{11}
+\end{array}
+\]
+\Needspace*{4\baselineskip}
+次に、どの線もまたがれることを確かめる。
+
+\emph{縦線 $k$}（$0<k<n_0$）。$k>a+b$ のときは、$d=k-(a+b)$ とおく。$0<d<c+as$ である。$P_4$ と $P_5$、$P_5$ と $P_6$ の境目は $d=c-b$ と $d=c-b+as$ の所にあり、どちらも $a$ で割り切れない。だから、$a\mid d$ のとき、$k$ はこれらの境目に当たらない。場合ごとに、またぐ格子は次のとおりである。
+\begin{center}\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+$k$ の範囲 & またぐ格子 & 理由\\
+\midrule
+$k<a$ & $P_1$ & 幅がブロック一枚分\\
+$k=a$ & $P_7$ & 幅がブロック一枚分で、$0<a<b$\\
+$a<k<a+b$ & $P_2$ & 幅がブロック一枚分\\
+$k=a+b$ & $P_9$ & 左端からの距離が $a$ で、$0<a<c$ かつ $b\nmid a$\\
+$k>a+b$, $a\nmid d$ & $P_3$ & 左端からの距離 $d$ が $a$ で割り切れない\\
+$a\mid d$, $d<c-b$ & $P_4$ & 式 \eqref{eq:nocommon} により $b\nmid d$\\
+$a\mid d$, $c-b<d<c-b+as$ & $P_5$ & 左端からの距離 $d-(c-b)$ が $a$ で割り切れない\\
+$a\mid d$, $d>c-b+as$ & $P_6$ & 幅がブロック一枚分\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+表の $k=a+b$ の段では、$q\ge3$ なので $P_9$ が空でないことを使った。$q=2$ とすると、$P_9$ と $P_{10}$ は空になり、残りの格子はどれも縦線 $a+b$ をまたがないので、この線は切れ目になる。切れ目がないことの確認で仮定 $q\ge3$ を使うのは、この一か所である（補題の終わりの、右端の柱についての主張でも、$P_{10}$ が空でないことに $q\ge3$ を使う）。
+
+\emph{横線 $k$}（$0<k<qc$）。$c+b$ と $(q-1)c+b$ は $a$ で割り切れないので、$a\mid k$ のとき、$k$ はこれらと一致しない。
+\begin{center}\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+$k$ の範囲 & またぐ格子 & 理由\\
+\midrule
+$k<c$ & $P_1$ か $P_2$ & 式 \eqref{eq:nocommon} により、$b\nmid k$ または $a\nmid k$\\
+$k=c$ & $P_6$ & 上端からの距離 $c-b$ が $a$ で割り切れない\\
+$k>c$, $a\nmid k$ & $P_7$ & 上端 $c$ が $a$ の倍数\\
+$a\mid k$, $c<k<c+b$ & $P_8$ & 高さがブロック一枚分\\
+$a\mid k$, $c+b<k<(q-1)c+b$ & $P_9$ & 上端からの距離 $k-c-b$ が $a$ で割り切れない\\
+$a\mid k$, $k>(q-1)c+b$ & $P_{11}$ & 上端が $b$ の倍数で、$b\nmid k$\\
+\bottomrule
+\end{tabular}
+\end{center}
+表の最後の段で $b\nmid k$ となるのは、$k$ が $(q-1)c$ と $qc$ の間にあるので $c\nmid k$ であり、これと $a\mid k$ を合わせるとわかる。
+
+右端の柱は、$P_{10}$ の右端の列の一番下の一枚（行 $\ro{(q-1)c}{(q-1)c+b}$）と、$P_{11}$ の右端の列の $a-1$ 枚からなる。
+\end{proof}
+
+\begin{proposition}[場合 I]\label{prop:I}
+$2\le a<b$ を互いに素とする。$ab\mid m$ であり、\Gtwo が成り立てば、$m\times n$ の盤面に切れ目のない敷き詰めが存在する。
+\end{proposition}
+\begin{proof}
+$m=qc$ とおくと、補題\ref{lem:bound}の (2) により $q\ge3$ である。また補題\ref{lem:rep}により、$s,t\ge0$ を使って $n=c+a+b+as+bt$ と書ける。そこで、大きさ $qc\times(c+a+b+as)$ の基本形 $D$（補題\ref{lem:D}）から始めて、$r=(q-1)c$ として補題\ref{lem:Eb}を $t$ 回適用し、横幅を $bt$ 広げる。$a\mid r$, $a\mid m$, $m>c$ であり、(E2) により右端の柱が保たれるので、くり返し適用できる。
+\end{proof}
+
+\subsection{場合 II}
+
+基本形 $E$ の盤面は、縦が $2c+a+as$（$s\ge0$）、横が $2c+b$ である。はじめに $s=0$ とし、盤面全体を $\B$ 型の格子で埋める。その継ぎ目は、縦線では $b$ の倍数、横線では $a$ の倍数の位置にある。そこで、$c\times c$ の正方形が $\A$ 型の格子でも埋められることを使い、四か所の正方形を $\A$ 型に取り替えて、すべての継ぎ目をまたがせる。四つの正方形は、中央の一枚 $Q_{11}$ のまわりに風車のように並ぶ（図\ref{fig:E} (a)）。$s\ge1$ のときは、下側の正方形（$Q_2$ と $Q_4$）の最下段のすぐ上に、$\B$ 型を $s$ 段はさんで縦に伸ばす（同 (b)）。
+
+\begin{lemma}[基本形 $E$]\label{lem:E}
+$2\le a<b$ を互いに素とし、$c=ab$ とおく。$s\ge0$ とし、$m_0=2c+a+as$ とおく。表\ref{tab:E}の格子は、$m_0\times(2c+b)$ の盤面の切れ目のない敷き詰めを与える（図\ref{fig:E}）。また、その右端の長方形 $\ro{c}{2c}\times\ro{2c+b-a}{2c+b}$ には、$\A$ 型の柱がある。
+\end{lemma}
+
+\begin{table}[htbp]
+\centering\small
+\caption{基本形 $E$。盤面は $m_0\times(2c+b)$, $c=ab$, $m_0=2c+a+as$, $s\ge0$。$s=0$ のとき $Q_3$ は空である。}\label{tab:E}
+\begin{tabular}{@{}c c l l@{\hspace{10mm}}c c l l@{}}
+\toprule
+ & 型 & 行の範囲 & 列の範囲 & & 型 & 行の範囲 & 列の範囲\\
+\midrule
+$Q_1$&$\A$&$\ro{a}{c+a}$&$\ro{0}{c}$ & $Q_7$&$\B$&$\ro{0}{a}$&$\ro{0}{c}$\\
+$Q_2$&$\A$&$\ro{c+a}{2c+a-b}$&$\ro{b}{c+b}$ & $Q_8$&$\B$&$\ro{0}{c}$&$\ro{2c}{2c+b}$\\
+$Q_3$&$\B$&$\ro{2c+a-b}{m_0-b}$&$\ro{b}{c+b}$ & $Q_9$&$\B$&$\ro{c+a}{m_0}$&$\ro{0}{b}$\\
+$Q_4$&$\A$&$\ro{m_0-b}{m_0}$&$\ro{b}{c+b}$ & $Q_{10}$&$\B$&$\ro{2c}{m_0}$&$\ro{c+b}{2c+b}$\\
+$Q_5$&$\A$&$\ro{0}{c}$&$\ro{c}{2c}$ & $Q_{11}$&$\B$&$\ro{c}{c+a}$&$\ro{c}{c+b}$\\
+$Q_6$&$\A$&$\ro{c}{2c}$&$\ro{c+b}{2c+b}$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\begin{tabular}{@{}c@{\hspace{14mm}}c@{}}
+\input{figs/E0.tex} & \input{figs/E.tex}\\[3pt]
+{\small (a) $s=0$：$14\times15$} & {\small (b) $s=2$：$18\times15$}
+\end{tabular}
+\caption{基本形 $E$（$a=2$, $b=3$）。青が $\A$ 型、橙が $\B$ 型で、数字 $i$ は $Q_i$ を表す。(a) では $Q_3$ が空である。}\label{fig:E}
+\end{figure}
+
+\begin{proof}
+各長方形が指定された型の格子で埋められることは、辺の長さからわかる。たとえば、$Q_2$ の高さは $c-b=b(a-1)$、$Q_3$ の高さは $as$、$Q_9$ の高さは $c+as$、$Q_{10}$ の高さは $a+as$ である。$Q_2,Q_3,Q_4$ は、この順に縦に並んで $\ro{c+a}{m_0}\times\ro{b}{c+b}$ を埋める。これを $Q_{2\text{--}4}$ と書く。行の範囲を区切ると、かかる長方形は左から順に次のとおりで、どの行でも列が重なりなく覆われる。
+\[
+\begin{array}{ll@{\qquad}ll}
+\ro{0}{a}: & Q_7,Q_5,Q_8 & \ro{a}{c}: & Q_1,Q_5,Q_8\\
+\ro{c}{c+a}: & Q_1,Q_{11},Q_6 & \ro{c+a}{2c}: & Q_9,Q_{2\text{--}4},Q_6\\
+\ro{2c}{m_0}: & Q_9,Q_{2\text{--}4},Q_{10}
+\end{array}
+\]
+\Needspace*{4\baselineskip}
+次に、どの線もまたがれることを確かめる。
+
+\emph{縦線 $k$}（$0<k<2c+b$）。$\B$ 型の格子 $Q_7,Q_{11},Q_{10}$ の列の範囲は $\ro{0}{c}$, $\ro{c}{c+b}$, $\ro{c+b}{2c+b}$ で、どの左端も $b$ の倍数である。$b\nmid k$ なら、$k$ は範囲の境目 $c$, $c+b$ と一致しないので、三つのうちどれか一つの範囲の内側にある。その左端からの距離も $b$ で割り切れないので、その格子がまたぐ。$b\mid k$ のときは、$2c$ と $2c+b$ の間に $b$ の倍数がないので、$k\le2c$ である。
+\begin{center}\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+$k$ の範囲 & またぐ格子 & 理由\\
+\midrule
+$b\nmid k$ & $Q_7$, $Q_{11}$, $Q_{10}$ のどれか & 上に述べたとおり\\
+$b\mid k$, $k<c$ & $Q_1$ & 式 \eqref{eq:nocommon} により $a\nmid k$\\
+$b\mid k$, $k=c$ & $Q_4$ & 左端からの距離 $c-b$ が $a$ で割り切れない\\
+$b\mid k$, $c<k<2c$ & $Q_5$ & $k-c$ に式 \eqref{eq:nocommon} を使うと、$a\nmid k-c$\\
+$b\mid k$, $k=2c$ & $Q_6$ & 左端からの距離 $c-b$ が $a$ で割り切れない\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\emph{横線 $k$}（$0<k<m_0$）。$\B$ 型の格子 $Q_8,Q_{11},Q_9$ の行の範囲は $\ro{0}{c}$, $\ro{c}{c+a}$, $\ro{c+a}{m_0}$ で、どの上端も $a$ の倍数である。よって $a\nmid k$ なら、縦線の場合と同じ理由で、このどれかがまたぐ。また、$Q_3$ と $Q_4$ の上端 $2c+a-b$, $m_0-b$ は、$a$ の倍数から $b$ を引いた数なので、$a$ で割り切れない。だから、$a\mid k$ のとき、$k$ はこれらと一致しない。$a<b$ なので、$Q_3$ の上端は $2c$ より小さい。
+\begin{center}\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+$k$ の範囲 & またぐ格子 & 理由\\
+\midrule
+$a\nmid k$ & $Q_8$, $Q_{11}$, $Q_9$ のどれか & 上に述べたとおり\\
+$a\mid k$, $k<c$ & $Q_5$ & 式 \eqref{eq:nocommon} により $b\nmid k$\\
+$a\mid k$, $k=c$ & $Q_1$ & 上端からの距離 $c-a$ が $b$ で割り切れない\\
+$a\mid k$, $c<k<2c$ & $Q_6$ & $k-c$ に式 \eqref{eq:nocommon} を使うと、$b\nmid k-c$\\
+$a\mid k$, $2c\le k<m_0-b$ & $Q_3$ & 上端からの距離が $a$ で割り切れない\\
+$a\mid k$, $k\ge2c$, $k>m_0-b$ & $Q_4$ & 高さがブロック一枚分\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+右端の柱は、$Q_6$ の右端の列である。
+\end{proof}
+
+\begin{proposition}[場合 II]\label{prop:II}
+$2\le a<b$ を互いに素とする。$a\mid m$, $b\mid n$ であり、\Gtwo が成り立てば、$m\times n$ の盤面に切れ目のない敷き詰めが存在する。
+\end{proposition}
+\begin{proof}
+補題\ref{lem:bound}の (3) により $m\ge2c+a$, $n\ge2c+b$ である。$a\mid m$, $b\mid n$ なので、$s,t\ge0$ を使って $m=2c+a+as$, $n=2c+b+bt$ と書ける。そこで、大きさ $m\times(2c+b)$ の基本形 $E$（補題\ref{lem:E}）から始めて、$r=c$ として補題\ref{lem:Eb}を $t$ 回適用し、横幅を $bt$ 広げる。$a\mid c$, $a\mid m$, $m>c$ であり、(E2) により右端の柱が保たれるので、くり返し適用できる。
+\end{proof}
+
+\section{\texorpdfstring{十分性：$a=1$ の場合}{十分性：a = 1 の場合}}\label{sec:one}
+
+この節では $a=1$, $b\ge2$ とする。$\A$ 型は長さ $b$ の縦の棒、$\B$ 型は長さ $b$ の横の棒である。補題\ref{lem:Eb}は $a=1$ でも成り立ち、柱は縦の棒一本になる。一方、基本形 $D$, $E$ は $a\nmid b$ を使うので、$a=1$ では使えない。その代わりに、横幅を $b$ で割った余りごとに別の基本形を用意し、縦にも横にも補題\ref{lem:Eb}で広げる。$a=1$ では割り切れる条件が自動的に成り立つので、補題\ref{lem:Eb}は次の形で使える。
+
+\begin{lemma}\label{lem:grow}
+$a=1$, $b\ge2$, $m_0>b$, $n_0>b$ とし、$m_0\times n_0$ の盤面の切れ目のない敷き詰め $T$ が、右端の列に $\A$ 型を一枚以上含み、左下隅のマスを $\B$ 型で覆うとする。このとき、すべての $i,j\ge0$ について、$(m_0+bi)\times(n_0+bj)$ の盤面に切れ目のない敷き詰めが存在する。
+\end{lemma}
+\begin{proof}
+$a=1$ なので $c=b$ であり、補題\ref{lem:Eb}の仮定のうち確かめるべきなのは、盤面の縦の長さが $b$ より大きいことと、右端に $\A$ 型の柱があることだけである。$m_0>b$ なので、右端の列の $\A$ 型に補題\ref{lem:Eb}を適用できる。(E2) により右端の柱は保たれるので、これを $j$ 回くり返して、横を $bj$ 広げる。(E1) により、左下隅の $\B$ 型は残る。転置すると、縦の長さが $n_0+bj>b$ の盤面になり、左下隅の $\B$ 型は右上隅を覆う $\A$ 型になる。そこで補題\ref{lem:Eb}を $r=0$ として $i$ 回適用し、転置して戻す。
+\end{proof}
+
+\subsection{\texorpdfstring{基本形 $F_1$, $F_2$}{基本形 F1, F2}}
+
+$a=1$ では、横線をまたげるのは縦の棒だけ、縦線をまたげるのは横の棒だけである。そこで、縦の棒を段違いに並べて、一本の縦の棒の端の横線をほかの棒がまたぐようにし、横の棒も、上下で継ぎ目の位置がずれるように置く。
+
+さらに、基本形はどちらも、180度回しても変わらない形にする。$m\times n$ の盤面を180度回すと、ブロックの型は変わらず、縦線 $k$ は縦線 $n-k$ に、横線 $k$ は横線 $m-k$ に移る。よって、回しても変わらない敷き詰めでは、$k\le n/2$ の縦線と $k\le m/2$ の横線がまたがれることを確かめれば、残りの線もまたがれる。長方形 $R$ を180度回したものを $R'$ と書く。$R$ が $\ro{y}{y'}\times\ro{x}{x'}$ なら、$R'$ は $\ro{m-y'}{m-y}\times\ro{n-x'}{n-x}$ である。
+
+\Needspace*{8\baselineskip}
+\begin{lemma}[基本形 $F_1$, $F_2$]\label{lem:F}
+$a=1$ とする。
+\begin{enumerate}[label=\textup{(\arabic*)}]
+\item $b\ge2$, $1\le e<b$ のとき、表\ref{tab:F1}の六個の格子 $R_1,\dots,R_6$ と、$R_1,\dots,R_5$ を180度回した $R_1',\dots,R_5'$ は、$3b\times(2b+e)$ の盤面の切れ目のない敷き詰めを与える。
+\item $b\ge3$ のとき、表\ref{tab:F2}の七個の格子 $S_1,\dots,S_7$ と、$S_1,\dots,S_6$ を180度回した $S_1',\dots,S_6'$ は、$3b\times3b$ の盤面の切れ目のない敷き詰めを与える。
+\end{enumerate}
+どちらも、右端の列に $\A$ 型を含み、左下隅のマスを $\B$ 型で覆う（図\ref{fig:F}）。
+\end{lemma}
+
+\begin{table}[htbp]
+\centering\small
+\caption{基本形 $F_1$。盤面は $3b\times(2b+e)$, $1\le e<b$。中央の $R_6$ は180度回しても変わらない。}\label{tab:F1}
+\begin{tabular}{@{}c c l l@{\hspace{8mm}}c c l l@{}}
+\toprule
+ & 型 & 行の範囲 & 列の範囲 & & 型 & 行の範囲 & 列の範囲\\
+\midrule
+$R_1$&$\A$&$\ro{0}{b}$&$\ro{0}{e}$ & $R_4$&$\B$&$\ro{b-1}{b}$&$\ro{e}{b+e}$\\
+$R_2$&$\A$&$\ro{b-1}{2b-1}$&$\ro{b+e}{2b+e}$ & $R_5$&$\B$&$\ro{b}{b+1}$&$\ro{0}{b}$\\
+$R_3$&$\B$&$\ro{0}{b-1}$&$\ro{e}{2b+e}$ & $R_6$&$\A$&$\ro{b}{2b}$&$\ro{b}{b+e}$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering\small
+\caption{基本形 $F_2$。盤面は $3b\times3b$, $b\ge3$。中央の $S_7$ は180度回しても変わらない。}\label{tab:F2}
+\begin{tabular}{@{}c c l l@{\hspace{8mm}}c c l l@{}}
+\toprule
+ & 型 & 行の範囲 & 列の範囲 & & 型 & 行の範囲 & 列の範囲\\
+\midrule
+$S_1$&$\A$&$\ro{0}{b}$&$\ro{0}{b-1}$ & $S_5$&$\B$&$\ro{0}{b-1}$&$\ro{2b}{3b}$\\
+$S_2$&$\A$&$\ro{0}{2b}$&$\ro{2b-1}{2b}$ & $S_6$&$\B$&$\ro{2b-1}{2b}$&$\ro{2b}{3b}$\\
+$S_3$&$\A$&$\ro{b-1}{2b-1}$&$\ro{2b}{3b}$ & $S_7$&$\A$&$\ro{b}{2b}$&$\ro{b+1}{2b-1}$\\
+$S_4$&$\B$&$\ro{0}{b}$&$\ro{b-1}{2b-1}$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\begin{tabular}{@{}c@{\hspace{14mm}}c@{}}
+\input{figs/F1.tex} & \input{figs/F2.tex}\\[3pt]
+{\small (a) $F_1$（$b=4$, $e=2$）} & {\small (b) $F_2$（$b=4$）}
+\end{tabular}
+\caption{$1\times4$ の棒の基本形。青が $\A$ 型、橙が $\B$ 型。数字 $i$, $i'$ は、(a) では $R_i$, $R_i'$、(b) では $S_i$, $S_i'$ を表す。補題\ref{lem:grow}で横に広げるときに取り替えるのは、右端の列の $\A$ 型（(a) では $R_2$、(b) では $S_3$ の中の一本）である。縦に広げるときは、左下隅のマスを覆う $\B$ 型（(a) では $R_3'$、(b) では $S_5'$ の中の一本）を、転置したうえで取り替える。}
+\label{fig:F}
+\end{figure}
+
+\begin{proof}
+どの長方形も、$\A$ 型なら高さが $b$ か $2b$、$\B$ 型なら幅が $b$ か $2b$ なので、格子で埋められる。全体は180度回しても変わらず、行 $i$ は行 $3b-1-i$ に移る。$b\ge2$ なので、$i\ge2b-1$ なら $3b-1-i\le b<2b-1$ である。よって、盤面が重なりなく覆われることは、行 $i<2b-1$ について確かめればよい。線については、縦も横も前半だけを調べる。
+
+\smallskip\noindent
+\textbf{(1)} 行の範囲を区切ると、かかる長方形は左から順に次のとおりで、どの行でも列が重なりなく覆われる（$b=2$ のとき、最後の範囲は空である）。
+\[
+\begin{array}{ll@{\qquad}ll}
+\ro{0}{b-1}: & R_1,R_3 & \ro{b-1}{b}: & R_1,R_4,R_2\\
+\ro{b}{b+1}: & R_5,R_6,R_2 & \ro{b+1}{2b-1}: & R_2',R_6,R_2
+\end{array}
+\]
+縦線 $k$（$0<k\le b+e/2$）は、$k<b$ なら $R_5$、$k\ge b$ なら $R_4$ がまたぐ。$e<b\le k<b+e$ だからである。
+横線 $k$（$0<k\le3b/2$）は、$k<b$ なら $R_1$、$k=b$ なら $R_2$、$k>b$ なら $R_6$ がまたぐ。$k=b$ のところで、$b<2b-1$、すなわち $b\ge2$ を使った。
+右端の列には $R_2$ の $\A$ 型がある。右上隅は $R_3$ の $\B$ 型が覆うので、左下隅は $R_3'$ の $\B$ 型が覆う。
+
+\smallskip\noindent
+\textbf{(2)} 行の範囲を区切ると次のとおりで、どの行でも列が重なりなく覆われる。
+\[
+\begin{array}{ll@{\qquad}ll}
+\ro{0}{b-1}: & S_1,S_4,S_2,S_5 & \ro{b-1}{b}: & S_1,S_4,S_2,S_3\\
+\ro{b}{b+1}: & S_6',S_2',S_7,S_2,S_3 & \ro{b+1}{2b-1}: & S_3',S_2',S_7,S_2,S_3
+\end{array}
+\]
+$b\ge3$ なので $3b/2<2b-1$ である。
+縦線 $k$（$0<k\le3b/2$）は、$k<b$ なら $S_6'$、$k\ge b$ なら $S_4$ がまたぐ。
+横線 $k$（$0<k\le3b/2$）は、$k<b$ なら $S_1$、$k\ge b$ なら $S_3$ がまたぐ。
+右端の列には $S_3$ の $\A$ 型がある。右上隅は $S_5$ の $\B$ 型が覆うので、左下隅は $S_5'$ の $\B$ 型が覆う。
+\end{proof}
+
+\subsection{\texorpdfstring{$b\ge3$ の場合}{b ≥ 3 の場合}}\label{sec:three}
+
+\begin{proposition}\label{prop:one}
+$a=1$, $b\ge3$ とする。\Gone と \Gtwo が成り立てば、$m\times n$ の盤面に切れ目のない敷き詰めが存在する。
+\end{proposition}
+\begin{proof}
+必要なら転置して、$b\mid m$ としてよい。補題\ref{lem:bound}により $m,n\ge2b+1$ なので、$m=bq$, $q\ge3$ である。$n=2b+e+bj$（$1\le e\le b$, $j\ge0$）と書く。$e<b$ なら基本形 $F_1$ に、$e=b$ なら $F_2$ に（どちらも補題\ref{lem:F}）、補題\ref{lem:grow}を適用し、縦を $b(q-3)$、横を $bj$ 広げればよい。
+\end{proof}
+
+\subsection{\texorpdfstring{$b=2$ の場合}{b = 2 の場合}}\label{sec:domino}
+
+\begin{proposition}[Graham~{\cite[p.~124]{Graham}}]\label{prop:domino}
+$a=1$, $b=2$ とする。\Gone, \Gtwo, \Gthree が成り立てば、$m\times n$ の盤面に切れ目のない敷き詰めが存在する。
+\end{proposition}
+\begin{proof}
+\Gone は $mn$ が偶数であることと同値であり、補題\ref{lem:rep}により、\Gtwo は、$m$ と $n$ のそれぞれが、正の整数 $x,y$ を使って $2+x+2y$ の形に書けることと同値である。この形の数は $5$ 以上で、逆に $5$ 以上の整数 $l$ は、$x=l-4$, $y=1$ とすればこの形に書ける。よって \Gtwo は $m,n\ge5$ と同値である。
+
+$b=2$, $e=1$ の基本形 $F_1$（補題\ref{lem:F} (1)）は、$6\times5$ の盤面の切れ目のない敷き詰めである（図\ref{fig:domino} (a)）。補題\ref{lem:grow}により、これから
+\[
+(6+2i)\times(5+2j)\quad(i,j\ge0)
+\]
+の盤面、すなわち $m$ が $6$ 以上の偶数で $n$ が $5$ 以上の奇数の盤面がすべて得られる。偶奇が逆の場合は転置すればよい。
+
+$m,n$ がともに偶数の場合は、図\ref{fig:domino} (b) の $6\times8$ の盤面の敷き詰めを使う。行と列の番号をつけて、もう一度描く。
+\begin{center}
+\input{figs/d68t.tex}
+\end{center}
+この敷き詰めで、$10$ 枚の $\A$ 型の左上のマスは
+\[
+(0,0),\ (0,3),\ (1,6),\ (1,7),\ (2,2),\ (2,5),\ (3,0),\ (3,1),\ (4,4),\ (4,7)
+\]
+で、$14$ 枚の $\B$ 型の左上のマスは
+\[
+(0,1),\ (0,4),\ (0,6),\ (1,1),\ (1,4),\ (2,0),\ (2,3),\ (3,3),\ (3,6),\ (4,2),\ (4,5),\ (5,0),\ (5,2),\ (5,5)
+\]
+である（合わせて $24$ 枚）。これも180度回しても変わらないので、縦線 $1,2,3,4$ と横線 $1,2,3$ だけを調べればよい。左上のマスが $(2,0),(0,1),(4,2),(2,3)$ である $\B$ 型が、それぞれ縦線 $1,2,3,4$ をまたぎ、左上のマスが $(0,0),(1,6),(2,2)$ である $\A$ 型が、それぞれ横線 $1,2,3$ をまたぐ。よって切れ目はない。また、右端の列に、左上のマスが $(1,7)$ である $\A$ 型を含み、左下隅のマスを、左上のマスが $(5,0)$ である $\B$ 型で覆う。補題\ref{lem:grow}により、$(6+2i)\times(8+2j)$ の盤面が得られる。$m,n$ がともに $6$ 以上の偶数で $(m,n)\ne(6,6)$ なら、一方は $8$ 以上なので、必要なら転置して、この形になる。
+\end{proof}
+
+\section{主定理の証明と帰結}\label{sec:main}
+
+\subsection{主定理の証明}\label{sec:mainproof}
+
+ここまでの結果を合わせて、定理\ref{thm:main}と系\ref{cor:nontrivial}を証明する。この節では $a<b$ は仮定しない。第\ref{sec:mainproof}節と第\ref{sec:minimal}節では、定理のとおり、$a,b$ は互いに素で $a\ne b$ とする。
+
+\begin{proof}[\proofname（定理\ref{thm:main}）]
+必要性は、命題\ref{prop:G1}, \ref{prop:G2}, \ref{prop:G3}により、第\ref{sec:nec}節の終わりに示した。十分性を示す。(i) の場合は、ブロック一枚が切れ目のない敷き詰めである。(ii) の場合は、$a,b$ を入れ替えて $a<b$ としてよい。$a\ge2$ なら、\Gone により、必要なら転置して第\ref{sec:two}節の場合 I か場合 II になるので、命題\ref{prop:I}, \ref{prop:II}から従う。$a=1$ なら $b\ge2$ であり、$b\ge3$ のときは命題\ref{prop:one}から、$b=2$ のときは命題\ref{prop:domino}から従う。
+\end{proof}
+
+\begin{proof}[\proofname（系\ref{cor:nontrivial}）]
+ブロック一枚の面積は $ab$ なので、二枚以上を使う切れ目のない敷き詰めがあれば (i) ではなく、定理\ref{thm:main}から (ii) が成り立つ。逆に (ii) が成り立てば切れ目のない敷き詰めが存在し、補題\ref{lem:bound}の (1) により $m,n\ge ab+a+b$ なので、盤面はブロック一枚より大きく、ブロックは二枚以上ある。
+\end{proof}
+
+\subsection{面積が最小の盤面}\label{sec:minimal}
+
+引き続き、$a,b$ は互いに素で $a\ne b$ とする。示すのは、二枚以上のブロックによる切れ目のない敷き詰めをもつ盤面のうち、面積が最小のものが $3ab\times(ab+a+b)$ とその転置だけであること（系\ref{cor:minimal}）である。これは、補題\ref{lem:bound}の下限から決まる。
+
+\begin{proof}[\proofname（系\ref{cor:minimal}）]
+$c=ab$ とおく。まず、$3c\times(c+a+b)$ の盤面が \Gone--\Gthree を満たすことを確かめる。$3c$ は $a$ でも $b$ でも割り切れるので、\Gone が成り立つ。$3c=c+a\cdot b+b\cdot a$, $c+a+b=c+a\cdot1+b\cdot1$ なので、補題\ref{lem:rep}により \Gtwo が成り立つ。$\{a,b\}=\{1,2\}$ のとき盤面は $6\times5$ なので、\Gthree も成り立つ。よって系\ref{cor:nontrivial}により、この盤面には二枚以上のブロックによる切れ目のない敷き詰めがある。これを転置すれば、$(c+a+b)\times3c$ の盤面にもある。
+
+次に、$m\times n$ の盤面にそのような敷き詰めがあるとする。系\ref{cor:nontrivial}により \Gone--\Gthree が成り立つ。\Gone により、$a$ と $b$ は、$m,n$ のうち同じ辺を割り切るか、別々の辺を割り切る。同じ辺なら、$a,b$ は互いに素なので、積 $ab$ もその辺を割り切る。また、転置しても面積は変わらず、主張の二つの盤面は互いに入れ替わる。そこで、必要なら転置して、次のどちらかが成り立つとしてよい。
+
+\emph{$ab\mid m$ の場合。} 補題\ref{lem:bound}の (2) と (1) により、$m\ge3c$, $n\ge c+a+b$ である。よって $mn\ge3c(c+a+b)$ であり、等号が成り立つのは $m=3c$, $n=c+a+b$ のときに限る。
+
+\emph{$a\mid m$ かつ $b\mid n$ の場合。} 補題\ref{lem:bound}の (3) により、$m\ge2c+a$, $n\ge2c+b$ である。
+\[
+(2c+a)(2c+b)-3c(c+a+b)=c(ab-a-b+1)=c(a-1)(b-1)\ge0
+\]
+なので、$mn\ge3c(c+a+b)$ である。等号が成り立つのは、$m=2c+a$, $n=2c+b$ で、$a=1$ または $b=1$ のときに限る。$a=1$ なら $(m,n)=(2b+1,\,3b)=(c+a+b,\,3c)$、$b=1$ なら $(m,n)=(3a,\,2a+1)=(3c,\,c+a+b)$ であり、どちらも主張の二つの盤面のどちらかである。
+\end{proof}
+
+$a<b$ のとき、この最小の盤面は、$a\ge2$ なら $q=3$, $s=0$ とした基本形 $D$（補題\ref{lem:D}）、$a=1$ なら $e=1$ とした基本形 $F_1$（補題\ref{lem:F}）の盤面である。たとえば $2\times3$ ブロックでは $18\times11$（図\ref{fig:D} (a)）で、面積は $198$、枚数は $33$ である。
+
+\subsection{互いに素な場合への帰着}\label{sec:gcd}
+
+ここでは、$a,b,m,n$ を任意の正の整数とし、$a,b$ が互いに素であることも仮定しない。
+
+Graham~\cite[p.~124]{Graham} は、単位の長さを取り替えれば $a,b$ を互いに素としてよいと述べている。これは次の命題によって正当化される。
+
+\begin{proposition}\label{prop:gcd}
+$a,b$ の最大公約数を $d$ とし、$a=da'$, $b=db'$ とおく。$m\times n$ の盤面に $a\times b$ ブロックによる切れ目のない敷き詰めが存在するための必要十分条件は、$m=dm'$, $n=dn'$ となる整数 $m',n'$ があり、$m'\times n'$ の盤面に $a'\times b'$ ブロックによる切れ目のない敷き詰めが存在することである。
+\end{proposition}
+\begin{proof}
+$T$ を $m\times n$ の盤面の $a\times b$ ブロックによる敷き詰めとする。一つの行にかかるブロックは、左から隙間なく並び、横の長さはどれも $d$ の倍数である。よって、各ブロックの左端の列の番号と $n$ は $d$ の倍数である。列についても同様なので、上端の行の番号と $m$ も $d$ の倍数である。そこで、$T$ の各ブロックの上端と左端の番号と、縦横の長さを $d$ で割って得られる $a'\times b'$ ブロックの全体を $T'$ とする。$T'$ のブロックがマス $(i,j)$ を覆うことと、対応する $T$ のブロックがマス $(di,dj)$ を覆うことは同値なので、$T'$ は $m'\times n'$ の盤面の敷き詰めであり、$T$ は $T'$ を縦横とも $d$ 倍に拡大したものである。逆に、$m'\times n'$ の盤面の $a'\times b'$ ブロックによる敷き詰めを $d$ 倍に拡大すれば、$m\times n$ の盤面の $a\times b$ ブロックによる敷き詰めになる。
+
+この対応で切れ目の有無が保たれることを示す。縦線 $k$ について、$k=dk'$ なら、$T$ のブロックが縦線 $k$ をまたぐことと、対応する $T'$ のブロックが縦線 $k'$ をまたぐことは同値である。$d\nmid k$ なら、マス $(0,k-1)$ を覆う $T$ のブロックの列の範囲を $\ro{x}{x'}$ とすると、$x<k\le x'$ であり、$d\mid x'$ から $k\ne x'$ なので、このブロックが縦線 $k$ をまたぐ。横線についても同様である。
+\end{proof}
+
+これを定理\ref{thm:main}と合わせると、互いに素であることを仮定しない判定が得られる。条件 \Gone, \Gtwo はそのままの形でよく、\Gthree だけを、第\ref{sec:intro}節の (G3$'$) に書き換えればよい。
+
+\begin{proof}[\proofname（定理\ref{thm:general}）]
+記号は命題\ref{prop:gcd}のとおりとする。
+
+(1) 三つの段階に分けて示す。
+
+\emph{$d$ が $m,n$ の一方を割り切らないとき。} 切れ目のない敷き詰めが存在すれば、命題\ref{prop:gcd}により $d\mid m$, $d\mid n$ である。盤面がブロック一枚の大きさのときも、\Gtwo が成り立つときも、$a,b$ が $d$ の倍数なので $d\mid m$, $d\mid n$ である。つまり、$d$ が $m,n$ の少なくとも一方を割り切らないときは、同値の両側とも成り立たない。
+
+\emph{$d$ で割っても条件が変わらないこと。} 以下、$m=dm'$, $n=dn'$ とする。このとき、盤面がブロック一枚の大きさであること、および \Gone, \Gtwo, (G3$'$) のそれぞれは、$a,b,m,n$ を $a',b',m',n'$ に置き換えたものと同値である。どの条件に現れる等式や割り切れる関係も、両辺を $d$ で割ってよいからである。
+
+\emph{割ったあとの \textup{(G3$'$)} が \Gthree と同じであること。} $a',b'$ は互いに素なので、$b'=2a'$ なら、公約数 $a'$ は $1$ に等しく、$(a',b')=(1,2)$ である。同じように、$a'=2b'$ となるのは $(a',b')=(2,1)$ のときだけである。したがって、$a',b',m',n'$ についての (G3$'$) は \Gthree と同じである。$a'\neq b'$ なので、命題\ref{prop:gcd}と定理\ref{thm:main}から結論が従う。
+
+(2) $a'=b'=1$ である。補題\ref{lem:one}により、$1\times1$ のブロックを二枚以上使う敷き詰めには必ず切れ目があるので、命題\ref{prop:gcd}により $m'=n'=1$ の場合に限る。逆に、ブロック一枚は切れ目のない敷き詰めである。
+\end{proof}
+
+\section{敷き詰めを作る手順}\label{sec:algo}
+
+第\ref{sec:plan}節で述べたとおり、十分性の証明は、敷き詰めを実際に作る手順にもなっている。この節では、第\ref{sec:tools}節から第\ref{sec:main}節までの内容を、与えられた正の整数 $a,b,m,n$ に対する一続きの手順にまとめる。$a,b$ が互いに素であることは仮定しない。
+
+手順は次の五つである。それぞれの手順ですることを、例\ref{ex:algo}と図\ref{fig:ex}に、同じ番号をつけて示す。
+
+\begin{enumerate}[label=\textbf{手順 \arabic*.},leftmargin=*,itemsep=2pt]
+\item \textbf{互いに素にする。} $d$ を $a,b$ の最大公約数とする。$m,n$ の両方が $d$ で割り切れるのでなければ、敷き詰めは存在しない。割り切れるなら、$a,b,m,n$ をすべて $d$ で割る。必要なら $a,b$ を入れ替えて、$a\le b$ とする。
+\item \textbf{判定する。} 盤面がブロック一枚の大きさなら、その一枚を答えとして手順5に進む。そうでないとき、$a=b=1$ であるか、\Gone--\Gthree のどれかが成り立たなければ、切れ目のない敷き詰めは存在しない。\Gtwo は、$l=m$ と $l=n$ について、第\ref{sec:prelim}節の式 \eqref{eq:test} を調べればよい。
+\item \textbf{基本形を置く。} 必要なら $m,n$ を入れ替えて、表\ref{tab:algo}の四つの場合のどれかにあてはめ、その基本形を置く。二つ以上の場合にあてはまるときは、どれを選んでもよい。ただし、選び方によって、できる配置と置いた回数（表\ref{tab:algo}のあとで定める）は変わりうる（注意\ref{rem:pillar}）。Lean の関数 \code{build}（第\ref{sec:lean-corr}節）は、表の上の段から順に、どの段でも $m,n$ を入れ替えない向きを先に調べ、初めにあてはまった場合を選ぶ。
+\item \textbf{広げる。} 表\ref{tab:algo}のとおりに、右端の柱をくり返し取り替えて、盤面を目標の大きさまで広げる。$a=1$ の二つの場合は、表に書いた順に、先に横、次に縦に広げる（補題\ref{lem:grow}の証明の順）。
+\item \textbf{もとの問題に戻す。} 手順3で $m,n$ を入れ替えたなら、敷き詰めを転置する。手順1で $d$ で割ったなら、全体を $d$ 倍に拡大する（命題\ref{prop:gcd}）。手順1で $a,b$ を入れ替えたことは、結果に影響しない。
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering\small
+\caption{手順3で置く基本形と、手順4での広げ方。$a,b,m,n$ は手順1から3で置き換えたあとの値で、$a<b$ は互いに素、$c=ab$ とする。$\xi$ は第\ref{sec:prelim}節で定めた。$r$ は、取り除く柱の上端の行である。縦に広げるときは、転置して $r=0$ とする。}\label{tab:algo}
+\begin{tabular}{@{}l@{\hspace{9pt}}l@{\hspace{9pt}}l@{}}
+\toprule
+場合 & 基本形（手順3） & 広げ方（手順4）\\
+\midrule
+$a\ge2$, $ab\mid m$ & $D$（$q=m/c$, $s=\xi(n)-1$） & 横に $b$ ずつ、$(n-c-a\,\xi(n))/b-1$ 回\\
+ & & （補題\ref{lem:Eb}、$r=(q-1)c$）\\
+\addlinespace
+$a\ge2$, $a\mid m$, $b\mid n$ & $E$（$s=(m-2c)/a-1$） & 横に $b$ ずつ、$(n-2c)/b-1$ 回\\
+ & & （補題\ref{lem:Eb}、$r=c$）\\
+\addlinespace
+$a=1$, $b\mid m$ & $\xi(n)<b$ なら $F_1$（$e=\xi(n)$）、 & 横に $b$ ずつ、$(n-b-\xi(n))/b-1$ 回（$r=b-1$）、\\
+（$b=2$ なら $2\nmid n$） & $\xi(n)=b$ なら $F_2$ & 縦に $b$ ずつ、$m/b-3$ 回（補題\ref{lem:grow}）\\
+\addlinespace
+$a=1$, $b=2$, & 図\ref{fig:domino} (b) の敷き詰め & 横に $2$ ずつ、$(n-8)/2$ 回（$r=1$）、\\
+$2\mid m,n$, $n\ge8$ & & 縦に $2$ ずつ、$(m-6)/2$ 回（補題\ref{lem:grow}）\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+手順1と2の判定と、手順5で得るものが正しいことは、命題\ref{prop:gcd}と定理\ref{thm:general}による。手順3で四つの場合のどれかにあてはまることは、第\ref{sec:two}節の初めと、命題\ref{prop:one}, \ref{prop:domino}の証明で述べた。$q\ge3$ であり、$s$ と広げる回数が $0$ 以上の整数になることは、補題\ref{lem:bound}と式 \eqref{eq:test} からわかる。手順4で補題の仮定が満たされることは、命題\ref{prop:I}, \ref{prop:II}, \ref{prop:one}, \ref{prop:domino}と補題\ref{lem:grow}, \ref{lem:F}の証明で示した。表\ref{tab:algo}の四段目の $r=1$ は、命題\ref{prop:domino}の証明で述べた、右端の列の $\A$ 型の上端の行である。
+
+手順の手間を、ブロックを\textbf{置いた回数}で測る。置いた回数とは、手順3の基本形の枚数に、手順4で柱を取り替えるたびに新しく置く枚数を足した数である（手順2でブロック一枚を答えにしたときは $1$ とする）。取り替えた柱のブロックは置き直すので、置いた回数は、できあがる敷き詰めの枚数 $N$ より多くなりうる。しかし、その超過は小さい。置いた回数は
+\[
+N\Bigl(1+\frac{a}{2b+1}\Bigr)
+\]
+より少なく、$a\le b$ なので、これは $\frac{3N}2$ より小さい（$a,b$ は手順1で割ったあとの値である）。理由は次のとおりである。補題\ref{lem:Eb}を一回使うと、$a$ 枚を取り除き、枚数は（盤面の縦の長さ）$/a$ だけ増える。縦の長さは $a$ の倍数であり、途中の盤面も切れ目がないので \Gtwo を満たす。よって補題\ref{lem:bound}の (3) により縦の長さは $2ab+a$ 以上で、増える枚数は $2b+1$ 以上である。つまり、置き直す枚数は、増える枚数の $a/(2b+1)$ 倍以下である。転置と拡大のための書き換えは、置いた回数に数えない。この手順は Lean の関数としても書き、正しさとこの見積もりを証明した（第\ref{sec:lean-corr}節）。
+
+\begin{example}\label{ex:algo}
+$4\times6$ ブロックで $48\times32$ の盤面を敷き詰める。番号は図\ref{fig:ex}と同じである。
+\begin{enumerate}[label=\textbf{手順 \arabic*.},leftmargin=*,itemsep=1pt]
+\item $4$ と $6$ の最大公約数は $d=2$ で、$48$ も $32$ も $2$ で割り切れる。全部を $2$ で割り、$2\times3$ ブロックで $24\times16$ の盤面を敷き詰める問題にする。$a=2$, $b=3$, $c=6$ である。
+\item $24$ は $2$ でも $3$ でも割り切れるので、\Gone が成り立つ。$\xi(24)=3$, $\xi(16)=2$ で、$24-6-2\cdot3=12>0$, $16-6-2\cdot2=6>0$ なので、\Gtwo も成り立つ。実際、$24=2\cdot6+3\cdot4=2\cdot3+3\cdot6$, $16=2\cdot5+3\cdot2=2\cdot2+3\cdot4$ である。\Gthree は $1\times2$ ブロックだけを制限する条件なので、ここでは成り立つ。よって、切れ目のない敷き詰めは存在する。
+\item $6\mid24$ なので、表\ref{tab:algo}の一番上の場合にあてはまる（$m,n$ を入れ替えると二番目の場合にもあてはまるが、ここでは一番上の場合を選ぶ）。$q=24/6=4$, $s=2-1=1$ とした基本形 $D$ を置く。大きさは $24\times13$ である（図\ref{fig:D} (b) と同じもの）。
+\item 横に $3$ だけ広げる操作を $6/3-1=1$ 回行うと、$24\times16$ になる。取り除く柱は、右端の一番下の $6$ 行にある $\A$ 型 $2$ 枚である。
+\item 全体を $2$ 倍に拡大すると、$4\times6$ ブロック $64$ 枚による $48\times32$ の盤面の切れ目のない敷き詰めを得る。$m,n$ は入れ替えていないので、転置はしない。
+\end{enumerate}
+\end{example}
+
+\begin{figure}[!htb]
+\centering\small
+\begin{tabular}{@{}c@{\hspace{12mm}}c@{\hspace{12mm}}c@{}}
+\input{figs/ex1.tex} & \input{figs/ex2.tex} & \input{figs/ex3.tex}\\[2pt]
+\textbf{手順 1}：全部を $2$ で割る & \textbf{手順 2}：判定する & \textbf{手順 3}：基本形を置く
+\end{tabular}
+
+\vspace{4mm}
+\begin{tabular}{@{}c@{\hspace{16mm}}c@{}}
+\input{figs/ex4.tex} & \input{figs/ex5.tex}\\[2pt]
+\textbf{手順 4}：横に $3$ 広げる & \textbf{手順 5}：$2$ 倍に拡大する
+\end{tabular}
+\caption{敷き詰めを作る手順（例\ref{ex:algo}：$4\times6$ ブロックで $48\times32$ の盤面）。手順1の方眼の一マスは、もとの長さで $2$ に当たる。手順2の図は \Gtwo を示すもので、盤面の外に描いた棒が、盤面の横と縦の長さを、長さ $2$（薄い灰色）と長さ $3$（濃い灰色）に二通りに分けている。手順3と手順4の図の左と下の数字は、行と列の番号で、その行の上の辺と、その列の左の辺の位置に書いた（$24$ と右端の数字は、盤面の下端と右端の位置である）。手順3の赤い太枠は次に取り除く柱、黒い破線の枠は次に広げる幅 $3$ の部分である。赤い破線の枠は、注意\ref{rem:pillar}で述べるもう一つの柱（上端の行 $r=12$）である。手順4では、新しく置いたブロックに斜線をつけた。取り除いた柱の跡も埋め直すので、斜線は手順4の黒い破線（広げる前の右端）の内側にも及ぶ。手順5の図は、縮尺を半分にして描いた。}
+\label{fig:ex}
+\end{figure}
+
+\begin{remark}[例\ref{ex:algo}の置いた回数と、柱と場合の選び方]\label{rem:pillar}
+例\ref{ex:algo}について、置いた回数を数える。この注意では、行と列を、手順1で $2$ で割ったあとの長さ（$2\times3$ ブロック、$24\times16$ の盤面）で数える。行と列の範囲は、両端を含めて、行 $18$〜$23$ のように書く。$a=2$, $b=3$, $c=6$ である。
+
+\textbf{置いた回数。} 手順3の基本形 $D$ は、$24\times13$ の盤面の $52$ 枚からなる。手順4は、右端の列 $11,12$ の行 $18$〜$23$ にある $\A$ 型 $2$ 枚の柱（上端の行は $r=18$）を取り除き、新しく $14$ 枚を置く。内訳は、柱の跡から右へ幅 $3$（列 $11$〜$13$）を埋める $\B$ 型 $3$ 枚、新しい右端（列 $14,15$）に置き直す $\A$ 型 $2$ 枚、柱より上の行 $0$〜$17$ で列 $13$〜$15$ を埋める $\B$ 型 $9$ 枚である。したがって、枚数は $52-2+14=64$、置いた回数は $52+14=66$ である。その差 $2$ は、取り替えた柱の枚数である。
+
+\textbf{柱の選び方。} 取り替える柱の選び方は、一通りとは限らない。補題\ref{lem:Eb}の仮定は、$a\mid m$ と $m>c$、それに、右端に $\A$ 型の柱があり、その上端の行 $r$ が $a$ の倍数であることである。ここでは $2\mid24$, $24>6$ なので、初めの二つは成り立つ。基本形の右端の列にある $\A$ 型は、上端が行 $0, 9, 12, 15, 18, 21$ の $6$ 枚である。上端が行 $0$ の一枚は、下に $\A$ 型が続かないので、柱にならない。$\A$ 型 $2$ 枚が縦に続く所は、上端が行 $9, 12, 15, 18$ の四つあり、そのうち、上端の行が $2$ の倍数であるものは、$r=12$ と $r=18$ の二つである。$r=12$ の柱を取り替えても、$64$ 枚による切れ目のない敷き詰めが得られる。新しく置く枚数は同じ $14$ なので、置いた回数も $66$ である。ただし、配置は図\ref{fig:ex}とは異なる。表\ref{tab:algo}の手順と \code{build} は、基本形 $D$ から広げるときは、一番下の柱（$r=(q-1)c$）を使う。
+
+\textbf{場合の選び方。} 手順3でどの場合を選ぶかによっても、結果は変わる。例\ref{ex:algo}の盤面は、$m,n$ を入れ替えると、表\ref{tab:algo}の二番目の場合（基本形 $E$）にもあてはまる。そちらを選んでも、$64$ 枚による切れ目のない敷き詰めが得られるが、配置は図\ref{fig:ex}と異なり、置いた回数は $70$ になる。
+
+この注意に述べた枚数、内訳、柱の上端の行と、柱や場合を変えたときの結果は、Lean の定理として証明した（表\ref{tab:corr}、第\ref{sec:checks}節）。\code{build} の実際の出力と、それを配置に重ねた図は、\ref{sec:out}に載せる。
+\end{remark}
+
+\section{先行研究との比較}\label{sec:compare}
+
+文献でいう切れ目のない長方形（fault-free rectangle）は、切れ目のない敷き詰めをもつ盤面、またはその敷き詰めのことである。この節で文献の主張を引くときは、盤面の大きさの書き方（$5\times6$ など）と記号（$p,q,r,s,t$ など）を、その文献のものに合わせる。本稿の同じ文字や、縦、横の順に書く約束（第\ref{sec:intro}節）とは別である。
+
+\subsection{Graham の原論文}
+
+Graham の原論文~\cite{Graham} の定理（p.~125）は、$pq>ab$ であることと、$a,b$ が互いに素であることを仮定して、$p\times q$ の盤面に $a\times b$ のブロックによる切れ目のない敷き詰めが存在するための必要十分条件を述べたものである。その三つの条件は、$(p,q)$ を $(m,n)$ と書けば \Gone--\Gthree と同じである。原論文は $pq>ab$ によって、本稿は (i) を分けることによって、ブロック一枚の盤面を区別している。$a=b=1$ の扱いは、注意\ref{rem:one}で述べた。この定理は、MathWorld の解説~\cite{MathWorld}や文献~\cite{AP,AKR}でも引用されている。
+
+原論文の議論と本稿の証明の対応を表\ref{tab:graham}にまとめる。
+
+\begin{table}[htbp]
+\centering\small
+\caption{原論文~\cite{Graham}の議論と本稿の証明。}\label{tab:graham}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{27mm}>{\raggedright\arraybackslash}p{65mm}>{\raggedright\arraybackslash}p{57mm}@{}}
+\toprule
+ & 原論文 & 本稿\\
+\midrule
+\Gone の必要性 & $ab$ 色で周期的に塗り分ける方法を示唆（p.~125） & マスに重みをつけて和をとる（命題\ref{prop:G1}）\\
+\addlinespace
+\Gtwo の必要性 & $1\times2$ では、短い辺が $2$ と $3$ の場合に、端から順に置く場合分け。短い辺が $4$ の場合は同様と述べるだけ（pp.~122--123）。一般の場合は、置き方の自由度を保証する条件という説明だけ & 上端に接する二つの型の幅を $ab$ と比べる（補題\ref{lem:band}、命題\ref{prop:G2}）\\
+\addlinespace
+\Gthree の必要性 & Golomb と Jewett の議論（p.~123） & 同じ議論（命題\ref{prop:G3}）\\
+\addlinespace
+\Gtwo の言い換え & $n-ab$ が正の整数 $x,y$ で $ax+by$ と一通り以上に表せることと同値、と注意（pp.~125--126） & 証明をつけた（補題\ref{lem:rep}）\\
+\addlinespace
+十分性 & $1\times2$ では $5\times6$, $5\times8$, $6\times8$ から出発し、盤面のまわりに枠をつけて広げる$^{*}$（p.~124, 原論文の Fig.~8）。一般の場合は、同様の構成でできると述べるだけ（p.~125） & 基本形から出発し、右端の柱を取り替えて一辺ずつ広げる（第\ref{sec:tools}--\ref{sec:one}節）\\
+\addlinespace
+互いに素でない場合 & 単位を取り替えて互いに素としてよい、と述べる（p.~124） & 証明をつけた（命題\ref{prop:gcd}、定理\ref{thm:general}）\\
+\bottomrule
+\end{tabular}
+
+\smallskip
+\parbox{152mm}{\footnotesize ${}^{*}$ 原論文は、$p\times q$ の敷き詰めを、任意の正の整数 $r,s$ について $(p+2r+2)\times(q+s+2)$ に広げられると述べている。文面どおりに読むと偶奇についての条件が必要で、たとえば $5\times6$ から $r=s=1$ で得られるはずの $9\times9$ の盤面には、面積が奇数なので敷き詰めがない。$q+s+2$ は $q+2s+2$ の誤植とも考えられる。定理の結論には影響しない。}
+\end{table}
+
+\subsection{\texorpdfstring{$1\times2$ の場合の先例}{1×2 の場合の先例}}\label{sec:golomb}
+
+$1\times2$ の場合の判定（面積が偶数で、両辺が $5$ 以上で、$6\times6$ でないこと）は、Golomb の著書の第2版~\cite{Golomb2}の第2章にも述べられている。第2章の要約（参考文献の項目を参照）によれば、$6\times6$ が不可能なことは、どの線をまたぐブロックの枚数も偶数であることから示されており、命題\ref{prop:G3}の証明はこれと同じ議論である。また、右端の横置きのブロックの隣に横置きを足し、縦置きのブロックは外側へ移して、隙間を横置きで埋めることで、一辺を $2$ だけ広げる方法が述べられている。補題\ref{lem:Eb}で $a=1$, $b=2$ とした操作は、縦置きのブロックを一枚だけ移すところが違うほかは、これとほぼ同じである。台湾の作品~\cite{TwsfHigh}（第\ref{sec:twsf}節）の定理2は、線をまたぐブロックの枚数の下限と偶奇から、二つの不等式を導いている。$m,n$ がともに偶数なら $(m-4)(n-4)\ge8$、$m$ が奇数で $n$ が偶数なら $(m-3)(n-4)\ge4$ である。ブロック一枚の盤面を除けば、$6\times6$ が不可能なことと、両辺が $5$ 以上であることが、この二つの不等式から一度に出る。
+
+Dettling と Goetzinger~\cite{DettlingGoetzinger} は、Graham が省いた十分性の証明を補うことを目的として、$1\times2$ のブロックについて、$6\times5$ の盤面から一辺ずつ広げている。その広げ方は、盤面を横断する折れ線に沿ってブロックを差し込むもので、柱の取り替えとは違う。
+
+問題そのものはもっと古い。Atkinson と Lunnon~\cite{AtkinsonLunnon} と Turner~\cite{Turner} によれば、切れ目のない長方形という考えは、Golomb の著書で、R.~I.~Jewett によるものとされている。Turner によれば、Golomb の著書の1965年の初版~\cite{Golomb}に、$5\times6$ が最小であることと、$6\times6$ が不可能であることの証明がある。Gardner の著書~\cite{Gardner}の第13章は、題に「切れ目のない長方形（fault-free rectangles）」を含む。Golomb の初版と Gardner の著書については、判定の全体が述べられているかどうかを確かめていない。
+
+\subsection{Robinson と Scherer の結果}\label{sec:robinson}
+
+Robinson の論文~\cite{Robinson} は、冒頭の2ページ（pp.~372--373）だけを参照できた。以下は、その範囲での比較である。Robinson は、$a,b$ が互いに素で $a,b\ge2$ の場合に、切れ目のない敷き詰めをもつ盤面をすべて与え、$3ab\times(ab+a+b)$ の盤面が面積最小であることを述べている。$1\times b$ の場合に $3b\times(2b+1)$ の盤面が面積最小であることは、Scherer~\cite{Scherer} の結果として紹介されている。系\ref{cor:minimal}の最小の面積は、この二つに一致する。面積が最小の盤面が転置を除いてただ一つであることは、参照できた範囲には書かれていない。
+
+必要性では、Robinson の Lemma~1 が補題\ref{lem:band}と同じ内容で、証明の考え方も同じである。本稿の補題では、ブロック一枚の盤面を除くことを明記し、$a=1$ の場合も含めて、帰納法の形で書いた。幅 $2ab$ の盤面には切れ目のない敷き詰めがないという Lemma~2 は、命題\ref{prop:G2}と、補題\ref{lem:bound}の (2) とを合わせたものに当たる。Lemma~3 は、上端に接する同じ向きのブロックの幅の合計が $ab$ の倍数でなければ、盤面の縦の長さはそのブロックの縦の長さの倍数である、と述べている。切れ目のない敷き詰めについての \Gone は、これから導ける。Lemma~3 の証明は、参照できた初めの部分を見るかぎり、上端のそろった同じ向きのブロックの組を、上から順に選んでいく帰納法で、命題\ref{prop:G1}の証明とは違う。
+
+十分性については、一般の場合の構成は比べられない。ただし、Robinson の Fig.~1（$2\times3$ ブロック $33$ 枚による、横 $18$、縦 $11$ の盤面の敷き詰め）は、図から読み取った配置では、同じ大きさの基本形 $D$（図\ref{fig:D} (a)）を転置して180度回したものと、$33$ 枚のうち $26$ 枚が同じ位置にある。残りの $7$ 枚は、横 $7$、縦 $6$ の一つの長方形に収まっていて、その中を左右に裏返すと全体が一致する。
+
+\subsection{台湾の科学展の作品}\label{sec:twsf}
+
+台湾の作品~\cite{TwsfHigh}（第\ref{sec:source}節）は、台湾の第54回中小学科学展覧会の出品作である。2011年の小学生の部にも、同じ主題の作品~\cite{TwsfElem}がある。台湾の作品は、Graham の論文は条件の理由を説明していないと述べ、その証明を与えるとしている。$1\times2$ のブロック（定理1--3）、$1\times b$ のブロック（定理4--6）、互いに素な $2\le a<b$ についての $a\times b$ のブロック（定理7--10）の順に、約数の条件、最小の盤面、盤面の広げ方を述べる。この節の記述は、全文の日本語訳と、番号のついた主張を Lean で書いて確かめた結果に基づく（経緯は付記）。
+
+$a\times b$ の場合の結論は、次のとおりである。切れ目のない敷き詰めがあるのは、$a$ と $b$ がそれぞれ $m$ か $n$ を割り切り、$m$ と $n$ がどちらも正の整数 $s,t$ を使って $ab+sa+tb$ と書けるとき、そのときに限る（結論12。必要性は定理7と補題9、十分性は定理10による）。二つ目の条件は、補題\ref{lem:rep}により \Gtwo と同じである。ブロック一枚の盤面は、文面では除かれていないが、議論の中では除かれている。作品のいう「貫通線のない長方形」（本稿の切れ目のない敷き詰め）を、二枚以上のブロックによるものと読むと、定理10と結論12は文面のとおりに成り立つ。互いに素でない場合は扱っていない。
+
+\textbf{必要性。} 約数の条件は、$1\times b$ の場合に、マスに、右へ進んでも下へ進んでも $1$ ずつ増える番号をつけ、$b$ で割った余りごとの個数を比べて示している（定理4）。$a\times b$ の場合は、ブロックを $1\times b$ に分ければ $b$ について、$a\times1$ に分ければ $a$ について、同じ結論が使えることから導く（定理7）。命題\ref{prop:G1}の重みによる証明とは、道具が違う。\Gtwo の必要性（補題5と補題9）は、盤面の左端に接する横置きのブロックの個数 $x$ と縦置きのブロックの個数 $y$ を考え、$x\le b$ かつ $y\le a$ なら切れ目ができることを示すものである。二つの向きの占める長さがどちらも $ab$ 以下なら切れ目ができるという点で、補題\ref{lem:band}と同じ考え方である。ただし、作品の証明は図による説明で、左端のブロックを向きごとに一か所にまとめて考えてよい理由は書かれていない。
+
+\textbf{最小の盤面。} 定理5は、$1\times b$ のブロックについて、最小の盤面が $(2b+1)\times3b$ とその転置であると述べている。定理8は、$a\times b$ のブロックについて、二つの場合に両辺の最小値を与えている。$a$ と $b$ がどちらも $m$ を割り切らず、ともに $n$ を割り切る場合は、$m\ge ab+a+b$ かつ $n\ge3ab$ である。$a\mid m$ かつ $b\mid n$ の場合は、$m\ge2ab+a$ かつ $n\ge2ab+b$ である。どちらの場合も、等号の成り立つ盤面の敷き詰めを図で示している。これらは、補題\ref{lem:bound}と、基本形 $D$, $E$ の最も小さい場合の盤面の大きさに当たる。
+
+作品は二つの場合の面積を比べていない。しかし $a,b\ge2$ なら $(2ab+a)(2ab+b)>3ab(ab+a+b)$ なので、面積が最小の盤面が $3ab\times(ab+a+b)$ とその転置だけであることは、定理8と約数の条件からすぐに出る。この導き方も Lean で確かめた。したがって、系\ref{cor:minimal}の内容は、最小の盤面が転置を除いてただ一つであることも含めて、この作品の定理5と定理8から読み取れる。
+
+\textbf{十分性。} 作品は、上の二つの場合の最小の盤面の敷き詰めを図で与え（補題8と補題10）、それを貫く階段の形の線に沿ってブロックの組を差し込んで、縦と横に広げる（補題11--14）。こうして得られるのは、$0$ 以上の整数 $k,s,t$ についての、$(ab+a+b+sa+tb)\times(3+k)ab$ と $(2ab+a+sa)\times(2ab+b+tb)$ の二つの族の盤面の敷き詰めである。訳の図のとおりの配置を一般の $a,b$ について Lean で定義し、互いに素な $2\le a<b$ のすべてについて、どちらも切れ目のない敷き詰めであることと、定理10がこの二つの族と転置だけから出ることを確かめた。つまり、訳の図から読み取った配置を一般の $a,b$ に書き直したものは、切れ目のない敷き詰めになる。作品の図による構成は、この読み方では、一般の場合にも正しい。
+
+この構成は、本稿のものとは違う。出発点とする盤面の大きさは、基本形 $D$, $E$ の最も小さい場合と同じだが、$2\times3$ のブロックの場合で比べると、ブロックの配置は一致しない。広げ方も違う。本稿は、基本形の変数で縦の長さと横幅の余りを合わせてから、右端の柱を取り替えて横幅を $b$ ずつ増やす（補題\ref{lem:Eb}）。作品の二つの族は、目標の盤面の敷き詰めを式で直接与えるので、$a\ge2$ の場合には、柱の取り替えをしないで敷き詰めを作れる。
+
+\textbf{文面のとおりには成り立たない箇所。} 作品には、文面のとおりには成り立たない箇所が六つある。五つは、まとめの文、表、摘要で条件や例外が抜けているもので、一つは定理6である。どれも $a\times b$ の場合の結論（結論12）には影響せず、抜けている条件や例外の多くは、作品のほかの所に書かれている。かっこの中に反例を添えて挙げる（盤面の大きさは作品の書き方による）。
+\begin{enumerate}[label=\textup{(\arabic*)},itemsep=0pt,topsep=2pt]
+\item $1\times2$ の、両辺が偶数の盤面のまとめに、縦と横を入れ替えた盤面が入っていない（$8\times6$）。
+\item 定理6に、$b=2$ の例外がない（$5\times6$ から $6\times6$ は作れない）。
+\item $1\times b$ のまとめに、$b=2$ の $6\times6$ の例外と、縦と横を入れ替えた盤面がない（$b=3$ の $9\times7$）。
+\item 文献との比較の表の $1\times b$ の段に、条件 $n\ge3b$ がない（$b=3$ の $7\times3$）。
+\item $a\times b$ のまとめの初めの文に、約数の条件がない（$2\times3$ の $11\times11$）。
+\item 摘要に、$1\times2$ の場合の例外がない（$6\times6$）。
+\end{enumerate}
+それぞれの反例と直した形の Lean の定理、主張ごとの Lean の定理、検査の記録は、形式化のプロジェクト \code{twsf_030407_lean} の \code{README.md} にある（付属の資料。第\ref{sec:checks}節）。
+
+\subsection{本稿の条件と既知の事実}\label{sec:known}
+
+\textbf{切れ目を許す場合。} $a,b$ が互いに素なとき、$m\times n$ の盤面を $a\times b$ ブロックで（切れ目があってもよく）敷き詰められるための必要十分条件は、\Gone が成り立ち、$m$ と $n$ がどちらも、$0$ 以上の整数 $x,y$ を使って $ax+by$ と書けることである。この判定は Klarner の論文の Theorem~5 の系~\cite[p.~113]{Klarner} にあり、de Bruijn の名とあわせて挙げられることも多い~\cite{ArdilaStanley,BowerMichael}。
+
+証明は短い。必要性は、命題\ref{prop:G1}と、式 \eqref{eq:row} およびその転置からわかる。十分性は、必要なら転置して、$ab\mid m$ なら $n=ax+by$ と書いて $\A$ 型の格子と $\B$ 型の格子を横に並べ、$a\mid m$ かつ $b\mid n$ なら盤面全体を $\B$ 型の格子で埋めればよい。
+
+こうして得られる敷き詰めは、格子を一つか二つ並べたものなので、ブロックが二枚以上なら必ず切れ目がある。つまり、二枚以上のブロックで敷き詰められる盤面には、切れ目のある敷き詰めが必ずある（互いに素でない場合も、命題\ref{prop:gcd}の証明のように最大公約数で割ればよい）。Bower と Michael~\cite{BowerMichael} は、二種類のブロックを向きを変えずに使って箱を敷き詰める問題を扱っている。上の判定は、その特別な場合である。
+
+Graham の定理が答えるのは、切れ目をなくすこともできるのはどのようなときか、という問いである。上の判定と比べると、二つ目の条件が、正の整数解を二組以上もつという \Gtwo に強まり、例外 \Gthree が加わっている（ブロック一枚の盤面は別に扱う）。
+
+\textbf{\Gone の先例。} 命題\ref{prop:G1}のあとで述べた、一辺が $d$ の倍数である長方形への分割についての事実は、「どの小長方形も少なくとも一辺の長さが整数ならば、それらを並べてできる大きな長方形も、少なくとも一辺の長さが整数である」という定理の、マス目に沿った場合に当たる。この定理の14通りの証明が、Wagon~\cite{Wagon} にまとめられている。命題\ref{prop:G1}の証明と同じ重みを使う証明は、Bower と Michael の論文~\cite[第3節]{BowerMichael}にある。そこでは、行の番号をある数で割った余りが $1$ の行のマスに $+1$、余りが $0$ の行のマスに $-1$ の電荷を置き、ほかのマスは $0$ とする。本稿の証明が行と列の重みの積を使うのに対して、Bower と Michael は一方向の電荷だけを使う。
+
+de Bruijn の論文~\cite{deBruijn}の Theorem~1 は、任意の次元の箱について、ブロックの各辺の長さが箱の辺の少なくとも一つを割り切ることを述べたもので、証明は、マスごとに $1$ の累乗根を割り当てて和をとる。\Gone を含む必要条件は、Kelly~\cite{Kelly} と Klarner~\cite[Theorem~5 とその系]{Klarner} にもある。
+
+\textbf{\Gtwo と解の個数。} 注意\ref{rem:big}で述べた、正の整数解を二組以上もたない最大の長さが $2ab$ であることは、$ax+by=n$ の $0$ 以上の整数解の個数について知られている事実（Beck と Robins~\cite{BeckRobins} の Theorem~3 で $k=1$ とした場合）を、正の整数解の場合に言い換えたものに当たる。同じ言い換えで、Theorem~4 で $k=2$ とした場合は、正の整数解を二組以上もつ最小の長さが $ab+a+b$ であること（補題\ref{lem:bound}の (1)）に当たる。定理の番号は arXiv 版による。
+
+\subsection{関連する研究}\label{sec:others}
+
+\textbf{ドミノの敷き詰め。} $1\times2$ ブロック（ドミノ）については、第\ref{sec:golomb}節で述べたもののほかにも研究がある。Atkinson と Lunnon~\cite{AtkinsonLunnon} は、題によれば、切れ目のない長方形のうち規則的なものを扱っている。Montelius~\cite{Montelius} は、円筒、トーラス、メビウスの帯の盤面について、切れ目のない敷き詰めの有無を決定している。
+
+\textbf{続く問題についての結果。} Graham が挙げた続く問題（「おわりに」）には、三次元以上の場合を除いて、部分的な結果がある（三次元以上については、引用できる結果を見つけていない）。個数については、$2n\times2n$ の盤面の切れ目のないドミノ敷き詰めの個数が、Knuth による数列~\cite{OEIS}に載っている（$6\times6$ では $0$、$8\times8$ では $25506$）。$1\times k$ のブロックでは、Aggarwal と Ram~\cite{AggarwalRam} が、縦の切れ目がない敷き詰め（横線は考えない）を使って、幅の狭い長方形の敷き詰めの個数の母関数を求めている。同じ主題の論文~\cite{AKR}は、Graham の定理の \Gtwo の必要性を、$a=1$ の場合に使っている。二種類のブロックについては、正方形とドミノを使う場合の Alabi と Dresden~\cite{AlabiDresden} の結果がある。L 形トロミノについては、Aanjaneya と Pal~\cite{AP} が、切れ目のない敷き詰めの存在と個数を調べ、線をまたぐ枚数の最小値の上界も示している。後者は、どの線も二枚以上がまたぐことを求める問題に関係する。
+
+\textbf{敷き詰めの形式化。} 対角の二つの隅を欠いたチェス盤がドミノで敷き詰められないことの、Isabelle による証明~\cite{Paulson}と Lean による証明~\cite{Avigad}、Isabelle による証明を含む Nipkow と Paulson の形式化~\cite{FunWithTilings}がある。代数的組合せ論の教科書を AI で自動的に Lean に形式化したもの~\cite{Blueprint,Gloeckle}には、高さ $3$ の長方形のドミノによる敷き詰めで、縦の切れ目のないものの分類が含まれている（横線は考えないので、本稿の定義とは異なる）。Raychev~\cite{Raychev} は、ある種のポリオミノが長方形や平面などを敷き詰められるかどうかの分類を Lean~4 で検証している。このうち文献~\cite{Avigad,Blueprint,Gloeckle,Raychev}は、著者のページの文書、ウェブサイト、プレプリントで、査読つきの出版物ではない。
+
+\section{Lean 4 による形式化}\label{sec:lean}
+
+\subsection{定義と主定理}\label{sec:defs}
+
+本稿の定理を、Lean~4~\cite{Lean4}（バージョン 4.37.0）と数学ライブラリ Mathlib~\cite{Mathlib}（v4.37.0）を使って形式化した。本稿の Lean のコードの本体は、22個のファイル、約5400行からなり、Mathlib のほかには何も使わない。以下、これを\textbf{ライブラリ}と呼ぶ。
+
+定理\ref{thm:main}, \ref{thm:general}と系\ref{cor:nontrivial}, \ref{cor:minimal}の意味を決める定義は、次のものと、系\ref{cor:minimal}の文面とともに示す \code{HasNontrivialTiling} ですべてである（注釈と、等しさや条件を計算で判定するための補助的な宣言は省いた。定理の意味には影響しない）。ほかは、Lean と Mathlib の標準の定義を使っている。表\ref{tab:corr}の補題や命題には、このほかに \code{fill}（格子）や \code{rowSet}（ある行にかかるブロック）などの補助の定義も現れる。
+
+なお、この版の Mathlib には、個々のタイルの一般的な定義（\code{Mathlib.Combinatorics.}\allowbreak\code{Tiling.Tile}）はあるが、敷き詰めそのものの定義はまだない。そこで本稿では、有限の盤面に合わせた独自の定義を使った。
+
+次のコードで、\code{ℕ} が自然数（$0$ を含む）の全体、\code{Finset} が有限集合、\code{range m} が $0$ 以上 $m$ 未満、\code{Ico x y} が $x$ 以上 $y$ 未満の自然数の全体、\code{×ˢ} が二つの有限集合の直積（組の全体）、\code{∃!} が「ただ一つ存在する」、\code{∣} が「割り切る」を表す。コードの枠ごとに、その前に、枠の中身の概略を記す。
+
+\gist[12]{マス、盤面、ブロックを Lean でどう表すかを定める。マス \code{Cell} は自然数の組（行、列）で、盤面 \code{board m n} は、行が $m$ 未満、列が $n$ 未満のマスの全体である。ブロック \code{Brick} は、左上のマスの行 \code{row}、列 \code{col} と、向き \code{rot} の三つ組 \code{(row, col, rot)} である。}
+\begin{lean}[samepage=true]
+abbrev Cell := ℕ × ℕ
+
+def board (m n : ℕ) : Finset Cell :=
+  Finset.range m ×ˢ Finset.range n
+
+structure Brick where
+  row : ℕ
+  col : ℕ
+  rot : Bool
+\end{lean}
+
+\gist[11]{ブロックの大きさと、覆うマスを定める。縦の長さ \code{height} は、$\A$ 型（\code{rot = true}）なら $b$、$\B$ 型なら $a$ で、横の長さ \code{width} はその逆である。\code{cells} は、ブロックが覆うマスの全体で、行 \code{row} から縦の長さの分、列 \code{col} から横の長さの分の長方形である。}
+\begin{lean}[samepage=true]
+def Brick.height (a b : ℕ) (β : Brick) : ℕ := if β.rot then b else a
+
+def Brick.width (a b : ℕ) (β : Brick) : ℕ := if β.rot then a else b
+
+def Brick.cells (a b : ℕ) (β : Brick) : Finset Cell :=
+  Finset.Ico β.row (β.row + β.height a b) ×ˢ
+    Finset.Ico β.col (β.col + β.width a b)
+\end{lean}
+
+\gist[6]{定義\ref{def:tiling} (1) である。一つ目の条件が、どのブロックも盤面からはみ出さないことを、二つ目の条件が、盤面のどのマスもちょうど一枚のブロックに覆われることを表す。}
+\begin{lean}[samepage=true]
+def IsTiling (a b m n : ℕ) (T : Finset Brick) : Prop :=
+  (∀ β ∈ T, β.cells a b ⊆ board m n) ∧
+  (∀ c ∈ board m n, ∃! β, β ∈ T ∧ c ∈ β.cells a b)
+\end{lean}
+
+\gist[7]{定義\ref{def:tiling} (2) である。\code{CrossesV} と \code{CrossesH} が、ブロックが縦線 $k$、横線 $k$ をまたぐことを表す。}
+\begin{lean}[samepage=true]
+def Brick.CrossesV (a b : ℕ) (β : Brick) (k : ℕ) : Prop :=
+  β.col < k ∧ k < β.col + β.width a b
+
+def Brick.CrossesH (a b : ℕ) (β : Brick) (k : ℕ) : Prop :=
+  β.row < k ∧ k < β.row + β.height a b
+\end{lean}
+
+\gist[11]{定義\ref{def:tiling} (3) に当たる。\code{FaultFree} は、盤面の内側のどの縦線（$0<k<n$）にも、どの横線（$0<k<m$）にも、それをまたぐブロックが $T$ にあることを表す。ただし、\code{FaultFree} の中には、$T$ が敷き詰めであることは入っていない。敷き詰めであることは、\code{HasFaultFreeTiling} の中で別に求める。\code{HasFaultFreeTiling} は、切れ目のない敷き詰めが存在することを表す。}
+\begin{lean}[samepage=true]
+def FaultFree (a b m n : ℕ) (T : Finset Brick) : Prop :=
+  (∀ k, 0 < k → k < n → ∃ β ∈ T, β.CrossesV a b k) ∧
+  (∀ k, 0 < k → k < m → ∃ β ∈ T, β.CrossesH a b k)
+
+def HasFaultFreeTiling (a b m n : ℕ) : Prop :=
+  ∃ T : Finset Brick, IsTiling a b m n T ∧ FaultFree a b m n T
+\end{lean}
+
+\gist[17]{定理の条件である。\code{TwoPosReps a b n} は、$ax+by=n$ が正の整数解 $(x,y)$ を二組以上もつことを表す。\code{GrahamCondition} は、\Gone（定義の本体の一行目の二つの式）、\Gtwo（二行目の二つの式）、\Gthree（三行目の否定）を「かつ」で結んだものである。\code{GeneralCondition} は、その \Gthree を (G3$'$) に替えたものである。}
+\begin{lean}[samepage=true]
+def TwoPosReps (a b n : ℕ) : Prop :=
+  ∃ x₁ y₁ x₂ y₂ : ℕ, 0 < x₁ ∧ 0 < y₁ ∧ 0 < x₂ ∧ 0 < y₂ ∧
+    (x₁ ≠ x₂ ∨ y₁ ≠ y₂) ∧ a * x₁ + b * y₁ = n ∧ a * x₂ + b * y₂ = n
+
+def GrahamCondition (a b m n : ℕ) : Prop :=
+  (a ∣ m ∨ a ∣ n) ∧ (b ∣ m ∨ b ∣ n) ∧
+  TwoPosReps a b m ∧ TwoPosReps a b n ∧
+  ¬(((a = 1 ∧ b = 2) ∨ (a = 2 ∧ b = 1)) ∧ m = 6 ∧ n = 6)
+
+def GeneralCondition (a b m n : ℕ) : Prop :=
+  (a ∣ m ∨ a ∣ n) ∧ (b ∣ m ∨ b ∣ n) ∧
+  TwoPosReps a b m ∧ TwoPosReps a b n ∧
+  ¬((b = 2 * a ∧ m = 6 * a ∧ n = 6 * a) ∨
+    (a = 2 * b ∧ m = 6 * b ∧ n = 6 * b))
+\end{lean}
+
+\noindent
+$a=b$ のとき、第\ref{sec:prelim}節では二つの型を同じ置き方とみなしたが、Lean では向きの違う別の要素になる。敷き詰めの有無には影響しない。
+
+\Needspace*{10\baselineskip}
+定理\ref{thm:main}、系\ref{cor:nontrivial}、定理\ref{thm:general}、系\ref{cor:minimal}は、次の四つの形で証明されている。どの定理でも、$a,b,m,n$ は自然数の変数で、定理は、そのすべての値について成り立つことを述べる（ソースでは、定理の前に \code{variable {a b m n : ℕ}} のように宣言してある）。
+
+\gist[9]{定理\ref{thm:main}である。右辺の初めの二つが (i) に、\code{GrahamCondition} が (ii) に当たる。\code{Nat.Coprime a b} は、$a,b$ が互いに素であることを表す。\code{(ha : 0 < a)} は、「$0<a$ と仮定し、この仮定を \code{ha} と呼ぶ」という意味である。}
+\begin{lean}[samepage=true]
+theorem hasFaultFreeTiling_iff (ha : 0 < a) (hb : 0 < b)
+    (hab : Nat.Coprime a b) (hne : a ≠ b) (hm : 0 < m) (hn : 0 < n) :
+    HasFaultFreeTiling a b m n ↔
+      (m = a ∧ n = b) ∨ (m = b ∧ n = a) ∨ GrahamCondition a b m n
+\end{lean}
+
+\gist[8]{系\ref{cor:nontrivial}である。左辺が、二枚以上（\code{2 ≤ T.card}）のブロックによる切れ目のない敷き詰めが存在することを表す。$m,n$ が正であることは仮定していない。どちらの側が成り立つときも、$m,n$ は正になるからである。}
+\begin{lean}[samepage=true]
+theorem exists_nontrivial_faultFree_iff (ha : 0 < a) (hb : 0 < b)
+    (hab : Nat.Coprime a b) (hne : a ≠ b) :
+    (∃ T : Finset Brick, IsTiling a b m n T ∧ FaultFree a b m n T ∧
+      2 ≤ T.card) ↔ GrahamCondition a b m n
+\end{lean}
+
+\gist[8]{定理\ref{thm:general}である。(1) と (2) を一つの文にまとめてある。$a=b$ のときは、右辺の三つ目が偽になり、初めの二つがどちらも $m=n=a$ になるので、(2) に一致する。}
+\begin{lean}[samepage=true]
+theorem hasFaultFreeTiling_iff_all (ha : 0 < a) (hb : 0 < b)
+    (hm : 0 < m) (hn : 0 < n) :
+    HasFaultFreeTiling a b m n ↔
+      (m = a ∧ n = b) ∨ (m = b ∧ n = a) ∨
+        (a ≠ b ∧ GeneralCondition a b m n)
+\end{lean}
+
+\gist[15]{系\ref{cor:minimal}である。\code{HasNontrivialTiling} は、二枚以上のブロックによる切れ目のない敷き詰めが存在することを表す。定理の左辺は、$m\times n$ の盤面がそのような敷き詰めをもち、面積 $mn$ がそのような盤面のうちで最小であることを表す。右辺は、盤面が $3ab\times(ab+a+b)$ かその転置であることを表す。ここでも、$m,n$ が正であることは仮定していない。}
+\begin{lean}[samepage=true]
+def HasNontrivialTiling (a b m n : ℕ) : Prop :=
+  ∃ T : Finset Brick, IsTiling a b m n T ∧ FaultFree a b m n T ∧
+    2 ≤ T.card
+
+theorem minimal_board_iff (ha : 0 < a) (hb : 0 < b)
+    (hab : Nat.Coprime a b) (hne : a ≠ b) :
+    (HasNontrivialTiling a b m n ∧
+      ∀ m' n', HasNontrivialTiling a b m' n' → m * n ≤ m' * n') ↔
+      (m = 3 * (a * b) ∧ n = a * b + a + b) ∨
+      (m = a * b + a + b ∧ n = 3 * (a * b))
+\end{lean}
+
+\subsection{本稿の証明との対応}\label{sec:lean-corr}
+
+番号をつけた定理・命題・補題・系は、すべて Lean の定理として証明した。例と注意については、おもな主張を証明した。番号のない主張のうち、本稿で証明をつけて述べたもの、図に描いた配置の性質、第\ref{sec:compare}節で先行研究との関係として述べた数学的な事実も、Lean で証明した。番号をつけた主張との対応は、\ref{sec:corr}の表\ref{tab:corr}に示す。番号のない主張、式、図の配置についての定理の一覧は、付属の資料の \code{unnumbered_claims.md} にある（第\ref{sec:checks}節）。注意\ref{rem:pillar}の主張の扱いは、第\ref{sec:checks}節に述べる。Lean で証明していないのは、おもに、文献から引用しただけの結果（Bower と Michael の定理そのもの、辺の長さが実数の長方形についての定理、第\ref{sec:others}節で挙げる個数など）と、照合や計算で確かめたと断ったもの（図\ref{fig:overlay}の番号、\ref{sec:num}の総当たりなど）である。証明の中で補足として述べたこと（補題\ref{lem:D}の証明の、$q=2$ では切れ目ができるという一文など）にも、対応する定理はない。例\ref{ex:1212}の $11\times11$ についての一文は、本稿の形式化には入れていないが、同じ事実は、台湾の作品の形式化の中で証明されている。
+
+証明の道筋は、本稿とほぼ同じである。違うのは、おもに次の点である。
+\begin{itemize}
+\item 補題\ref{lem:D}, \ref{lem:E}, \ref{lem:F}で盤面が重なりなく覆われることは、行の範囲に区切るのではなく、長方形が互いに交わらず、合わせると盤面に等しいことで示した。
+\item 命題\ref{prop:G3}では、本稿は線の片側のマスを数えて、線をまたぐブロックが偶数枚であることを示す。Lean では、どの行でも $\A$ 型の枚数が偶数であることから、上端が行 $i$ にある $\A$ 型の枚数が偶数であることを、上の行から順に示す。
+\item 系\ref{cor:nontrivial}は、定理\ref{thm:main}を経由せず、必要性と十分性から直接導いた。
+\end{itemize}
+\noindent
+第\ref{sec:robinson}節で述べた Robinson の Lemma~2 と Lemma~3 の文面も、Lean の定理にした。証明は本稿の命題から導いたもので（Lemma~3 は \Gone と式 \eqref{eq:row} から）、Robinson の証明をたどったものではない。
+
+紙の証明で省きやすく、Lean では省けなかったのは、線が格子の内側を通ることと、柱を取り替えても次に使う柱が残ることの二つである。本稿の第\ref{sec:tools}節から第\ref{sec:one}節の証明では、これらを明記した。
+
+敷き詰めを作る手順（第\ref{sec:algo}節）は、計算できる関数 \code{build} として書いた。\code{build a b m n} は、切れ目のない敷き詰めがあれば、その一つと、置いた回数（第\ref{sec:algo}節で定めたもの。転置と拡大は数えない）の組を返し、なければ \code{none} を返す。例\ref{ex:algo}について \code{build 4 6 48 32} を Lean の中で計算すると、図\ref{fig:ex}の配置と、置いた回数 $66$ が得られる（定理 \code{build_four_six_48_32}）。置いた回数と枚数 $64$ の差は、注意\ref{rem:pillar}で説明した。\code{build} の正しさは、次の二つの定理として証明した。
+
+\gist[13]{手順の正しさである。\code{Layout} は、敷き詰めと置いた回数の組を表す。どちらの定理も、$a,b,m,n$ が正であることを仮定する。\code{build_isSome_iff} は、\code{build a b m n} が答えを返すこと（\code{isSome}）と、切れ目のない敷き詰めが存在することが同値であると述べる。\code{build_spec} は、返った答え $S$ について、\code{S.1} が切れ目のない敷き詰めであり、置いた回数 \code{S.2} が枚数 \code{S.1.card} 以上で、枚数の $3/2$ 倍より少ない（\code{2 * S.2 < 3 * S.1.card}）と述べる。}
+\begin{lean}[samepage=true]
+theorem build_isSome_iff (ha : 0 < a) (hb : 0 < b)
+    (hm : 0 < m) (hn : 0 < n) :
+    (build a b m n).isSome = true ↔ HasFaultFreeTiling a b m n
+
+theorem build_spec (ha : 0 < a) (hb : 0 < b)
+    (hm : 0 < m) (hn : 0 < n) {S : Layout}
+    (h : build a b m n = some S) :
+    IsTiling a b m n S.1 ∧ FaultFree a b m n S.1 ∧
+      S.1.card ≤ S.2 ∧ 2 * S.2 < 3 * S.1.card
+\end{lean}
+
+\noindent
+第\ref{sec:algo}節の細かい見積もり（置いた回数は枚数の $1+a/(2b+1)$ 倍より少ない）は、別の定理 \code{build_cost} として証明した。
+
+\Needspace*{3\baselineskip}
+\subsection{検査}\label{sec:checks}
+
+検査の手順、件数、範囲の記録は、次の付属の資料にある。付属の資料、Lean のソース、検査プログラムは、GitHub で公開している（\url{https://github.com/platinum-1768-3/FaultFree-Tiling}）。検査のやり直し方は、いちばん上の \code{README.md} に記した。
+\begin{itemize}
+\item 本稿のフォルダの \code{README.md}：検査プログラムの動かし方と、調べた範囲や件数。
+\item \code{unnumbered_claims.md}：番号のない主張、式、図の配置と、Lean の定理の対応。
+\item Lean のプロジェクト \code{brick_faultfree_lean} の \code{README.md}：定理の一覧と、ビルドや公理の検査の記録。
+\item 台湾の作品の形式化のプロジェクト \code{twsf_030407_lean} の \code{README.md}：作品の主張ごとの Lean の定理、反例、検査の記録。
+\end{itemize}
+
+行った検査は次のとおりである。
+\begin{itemize}
+\item ライブラリ全体のビルド（すべての証明を Lean に検査させること）が成功した。証明を省いたことを表す \code{sorry}、独自の公理、コンパイラを信頼する \code{native_decide} は使っていない。
+\item ライブラリのすべての宣言（定義や定理のこと。Lean が自動で作る補助的なものも含む）が、Lean と Mathlib で標準的に使われる三つの公理 \code{propext}, \code{Classical.choice}, \code{Quot.sound} のほかには依存しないことを、\code{AxiomCheck.lean} で確かめた。わざと公理や \code{sorry} を加えると、この検査はそれを見つけてエラーになることも確かめた。
+\item ライブラリのコンパイル済みの宣言を、Lean に付属の \code{leanchecker} で Lean の核（証明が正しいかどうかを最終的に判定する、小さなプログラム）に改めて検査させ、問題はなかった。
+\item 注意\ref{rem:pillar}の根拠にした六つの定理は、ライブラリのファイル \code{PillarChoice.lean} にあり、上の三つの検査（全体のビルド、\code{AxiomCheck.lean}、\code{leanchecker}）の対象である。\ref{sec:out}の出力を表示する \code{EvalExample.lean} は、ライブラリの外にあるが、全体のビルドの対象である。\code{build} の値を表示させるだけで、定理を含まない。
+\item 第\ref{sec:lean}節に引用した定義と定理を、同じ文面で別のファイル \code{StatementCheck.lean} に書き（構造 \code{Brick} については、項目が引用のとおりであることを確かめた）、定義はもとのものと一致すること、定理はもとの定理から導けることを、Lean に確かめさせた。もとの定理に、引用に見えない仮定があれば、これで見つかる。
+\item 本稿に引用したコード、表\ref{tab:corr}の定理名とファイル名、基本形の表、敷き詰めの図の配置が、Lean のソースと一致することをプログラムで照合した。\ref{sec:out}の出力の枠、図\ref{fig:overlay}の番号と項、その付録の本文に挙げた番号も、出力の記録と照合した。そのほかの、プログラムが書き出す図の中の番号、斜線、色のついた線は、Lean のソースとは照合していない。プログラムを走らせ直すと、付属の図のファイルと同じものができることだけを確かめた。
+\item 英語版と日本語版は一行ずつ対応させてあり、式、参照、引用したコード、数字が二つの版で一致することを、プログラムで照合した。この照合は、一行の中での順序、語で書いた数、文の意味は比べない。英語版では、訳書についての記述を省き、用語の説明の一文を英語に合わせて変え、付属の文書が日本語であることを断る一文を足してある。
+\item 表\ref{tab:algo}の式のとおりに作った敷き詰めと置いた回数を、Lean で場合ごとに書いた関数（\code{build} が呼ぶもの）の出力と、小さい盤面で比べた。文章で書いた手順1--5のとおりに動く別のプログラム（場合の選び方は、手順3に書いた \code{build} の順に合わせた）と \code{build} も比べた。敷き詰めがあるかどうかの答え、配置、置いた回数は、調べたすべての盤面で一致した（範囲と件数は、本稿のフォルダの \code{README.md}）。
+\item 形式化とは別に、小さい盤面での総当たりの結果を、定理の条件と比べた（\ref{sec:num}）。
+\item 台湾の作品の主張の形式化（第\ref{sec:twsf}節）は、別のプロジェクトで行い、ビルド、公理の検査、\code{leanchecker} による検査を、同じように行った。
+\end{itemize}
+
+この形式化が保証するのは、Lean の核と Mathlib の定義が正しいことを前提に、第\ref{sec:defs}節の定義のもとで定理が成り立つことである。本稿の文章で書いた証明の一行一行（日本語版も英語版も）、英語版が日本語版と同じ内容であること、表\ref{tab:corr}の左右の内容が同じであること、文章で書いた手順1--5と \code{build} がすべての盤面で同じ手順であること、図の描画、文献についての記述は、保証しない。また、定義も証明も照合のプログラムも、作り手が同じなので（付記）、定義を読み違えていれば、すべてに同じ誤りが入りうる。読者には、第\ref{sec:defs}節の定義が意図した意味かどうかを確かめてほしい。
+
+\section{おわりに}
+
+$a\times b$ ブロックによる切れ目のない敷き詰めについて、Graham の定理の自己完結した証明を書き下し、すべての正の整数 $a,b$ についての判定と、$a,b$ が互いに素で $a\ne b$ の場合の面積が最小の盤面の決定とあわせて、Lean~4 で形式的に証明した。敷き詰めを作る手順も、計算できる関数として書き、その正しさを証明した。本稿の役割は、原論文で省かれている一般の場合の証明を一か所で読めるようにし、機械で検査した形で示すことにある。ただし、互いに素な $a,b\ge2$ の場合の判定と最小の面積は Robinson の論文に述べられており、$1\times2$ の場合にも先行の記述がある（第\ref{sec:source}節、第\ref{sec:compare}節）。本稿は、それらを含むすべての場合を、一つの証明と一つの形式化にまとめたものである。
+
+Graham~\cite[p.~126]{Graham} が続く問題として挙げたものは、本稿では扱っていない。切れ目のない敷き詰めの個数、二種類の大きさのブロックを使う場合、三次元以上の場合、どの線も二枚以上（あるいは、決めた枚数以上）のブロックがまたぐことを求める場合である。三次元以上の場合を除き、関係する結果を第\ref{sec:others}節に挙げた。
+
+本稿で確かめた範囲と限界は、付記にまとめた。
+
+\section*{付記}
+\addcontentsline{toc}{section}{付記}
+\textbf{作成について。} 証明の組み立て、Lean のコード、検査用のプログラム、図、本文、台湾の作品~\cite{TwsfHigh}の日本語訳とその形式化は、すべて AIアシスタントが作成した。文献の検索と照合も、AIアシスタントが行った。日本語版の前に置いた英語版は、日本語版を AIアシスタントが訳したものである。訳は、日本語へ訳し戻して原文と比べることと、二つの版を一行ずつ並べて比べることで確かめた。どちらも AIアシスタントが行った。二つの版が食い違うときは、日本語版を正とする。使用した AI は、Claude Fable 5.2（一部は Opus 5.6）である。著者名は筆名である。内容の責任は著者にある。
+
+\textbf{確かめた範囲と限界。} おもな限界は、次のとおりである。
+\begin{itemize}
+\item Robinson の論文の残りの4ページ、Scherer の論文、Golomb と Gardner の著書の原文は読んでいない。それらの証明と本稿の証明の異同は確かめていない。ほかの文献も、多くは原文でなく抽出や要約で確かめた（参考文献の各項目）。先行研究の調査は、網羅的ではない。
+\item 第\ref{sec:twsf}節の比較は、台湾の作品の日本語訳だけに基づく。訳と原本の照合は、訳を作ったときと、同じ節に挙げた六つの箇所の文面のほかにはしていない。この訳は公開していない。
+\item 機械が検査したのは Lean で書いた定理と証明であり、本稿の文章ではない。検査が保証する範囲と、Lean のソース、検査プログラム、付属の資料の公開場所は、第\ref{sec:checks}節に述べた。本稿は、人による査読を受けていない。
+\item 証明を作成した AI の学習に使われたデータに、関連する文献が含まれていた可能性がある。先行研究と独立に得た証明だとは主張しない。
+\end{itemize}
+
+\textbf{経緯。} 定理の文は、はじめ MathWorld の解説~\cite{MathWorld}の要約からとり、証明の組み立てと Lean の形式化を行った。そのあとで Graham の原論文の全文と照合し、条件が一致することを確かめた。\Gtwo の必要性の証明は、Robinson の Lemma~1 を読んだあとで、同じ考え方の、より短い今の形（補題\ref{lem:band}）に差し替えた。\Gone の必要性の証明も、のちに、行ごとに枚数を数えるものから、重みによる今の形に替えた。台湾の作品~\cite{TwsfHigh}は、証明と形式化ができたあとの文献検索で見つけ、全文を日本語に訳し、主張を Lean で確かめた（第\ref{sec:twsf}節）。本稿の証明（上の差し替えも含む）と基本形は、この作品の全文を読む前にできていた。そのあとに直したのは証明の書き方だけで、考え方と基本形の配置は変えていない。最後に、本文を開ける参考文献を、抽出で確かめ直した。命題\ref{prop:G1}と同じ重みによる証明が Bower と Michael の論文~\cite{BowerMichael}にあること（第\ref{sec:known}節）は、このときわかった。
+
+\textbf{ライセンス。} 本稿（本文と図）は、クリエイティブ・コモンズ 表示 4.0 国際ライセンス（CC BY 4.0）のもとで利用できる。付属のプログラムは、Apache License 2.0 による。くわしい区分と、これらの対象に含めないデータは、いちばん上の \code{README.md} に記した。
+
+\appendix
+\section{数値による突き合わせ}\label{sec:num}
+
+形式化とは別に、定理の文面の写し誤りや、構成の書き誤りがないかを、小さい盤面の計算でも調べた。これは証明の一部ではない。範囲の詳細、プログラム、動かし方は、付属の資料（第\ref{sec:checks}節）のうち、本稿のフォルダの \code{README.md} に記した。
+
+\begin{table}[!htb]
+\centering\small
+\caption{定理\ref{thm:main}と総当たりとの比較。$m\le n\le L$ のすべての盤面を調べた。「存在」は、ブロック一枚の盤面を除いて、切れ目のない敷き詰めが見つかった盤面の数。右端の $1\times1$ は、仮定 $a\ne b$ を満たさない参考例で、食い違いは予想どおりである（注意\ref{rem:one}）。}\label{tab:brute}
+\begin{tabular}{@{}l *{6}{r}@{\hspace{1.2em}}|@{\hspace{.8em}}r@{}}
+\toprule
+ブロック & $1\times2$ & $1\times3$ & $2\times3$ & $1\times4$ & $3\times4$ & $2\times5$ & $1\times1$\\
+\midrule
+$L$ & 12 & 16 & 20 & 14 & 22 & 21 & 4\\
+存在 & 25 & 27 & 12 & 6 & 0 & 0 & 0\\
+食い違い & 0 & 0 & 0 & 0 & 0 & 0 & 3\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+小さい盤面について、切れ目のない敷き詰めの有無を総当たりで調べ、定理\ref{thm:main}の条件と比べた。表\ref{tab:brute}のとおり、$a\ne b$ の範囲に食い違いはなかった。$3\times4$ と $2\times5$ のブロックでは、範囲に存在する盤面がなく（ブロック一枚の盤面は数えない）、「存在しない」側だけの確認になっている。$2\times3$ ブロックでは、調べた範囲（$m\le n\le20$）に、存在する盤面がちょうど12個ある（ブロック一枚の盤面 $2\times3$ は数えない）。それらは、
+\begin{gather*}
+11\times18,\ 13\times18,\ 14\times15,\ 14\times18,\ 15\times16,\ 15\times18,\\
+15\times20,\ 16\times18,\ 17\times18,\ 18\times18,\ 18\times19,\ 18\times20
+\end{gather*}
+である。$m\le n$ の向きで書いたので、例\ref{ex:1212}と図\ref{fig:D} (a) の $18\times11$（面積が最小の盤面）は、転置した $11\times18$ として現れる。この範囲の外には、ほかにも存在する盤面がある（たとえば $11\times24$）。「存在」の個数は、定理から Lean でも導いた。総当たりは、それとは別の計算である。定理\ref{thm:general}、系\ref{cor:minimal}、基本形の表、第\ref{sec:algo}節の手順も、同じように計算で確かめた。
+
+\Needspace*{12\baselineskip}
+\section{本稿の主張と Lean の定理の対応}\label{sec:corr}
+
+{\footnotesize\renewcommand{\arraystretch}{1.02}\setlength{\LTpre}{4pt}\setlength{\LTpost}{8pt}
+\begin{longtable}{@{}l@{\hspace{8pt}}l@{\hspace{8pt}}l@{}}
+\caption{番号をつけた主張と Lean の定理の対応（本稿の番号の順）。}\label{tab:corr}\\
+\toprule
+本稿 & Lean の定理 & ファイル\\
+\midrule
+\endfirsthead
+\toprule
+本稿 & Lean の定理 & ファイル\\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+定理\ref{thm:main} & \code{hasFaultFreeTiling_iff} & \code{Main}\\
+系\ref{cor:nontrivial} & \code{exists_nontrivial_faultFree_iff} & \code{Main}\\
+例\ref{ex:1212}（解の数） & \code{two_three_twelve_unique} & \code{Paper}\\
+例\ref{ex:1212}（$12\times12$） & \code{not_hasFaultFreeTiling_two_three_twelve} & \code{Main}\\
+例\ref{ex:1212}（$18\times11$） & \code{hasFaultFreeTiling_two_three_18_11} & \code{Paper}\\
+例\ref{ex:1212}（$14\times15$） & \code{hasFaultFreeTiling_two_three_14_15} & \code{Paper}\\
+定理\ref{thm:general} & \code{hasFaultFreeTiling_iff_general}, & \code{General}\\*
+ & \code{hasFaultFreeTiling_self_iff}, \code{hasFaultFreeTiling_iff_all}\\
+系\ref{cor:minimal} & \code{minimal_board_iff}, \code{minimal_area} & \code{Minimal}\\
+補題\ref{lem:rep} & \code{twoPosReps_iff} & \code{Necessity}\\
+補題\ref{lem:bound} & \code{lemma_2_3} & \code{Bounds}\\
+補題\ref{lem:one} & \code{one_one_has_fault} & \code{Paper}\\
+注意\ref{rem:one} & \code{one_one_counterexample}, \code{eq_one_of_coprime_of_eq} & \code{Main}, \code{Paper}\\
+注意\ref{rem:big} & \code{hasFaultFreeTiling_iff_of_two_mul_lt}, & \code{Related}\\*
+ & \code{twoPosReps_of_two_mul_lt}, \code{isGreatest_not_twoPosReps}\\
+命題\ref{prop:G1} & \code{dvd_of_isTiling}, \code{dvd_of_rect_partition} & \code{General}, \code{Weight}\\
+補題\ref{lem:band} & \code{exists_wide_band}, \code{single_of_one_key} & \code{Necessity}\\
+命題\ref{prop:G2} & \code{twoPosReps_width}, \code{twoPosReps_height} & \code{Necessity}\\
+命題\ref{prop:G3} & \code{not_hasFaultFreeTiling_one_two_six_six} & \code{CaseTwo}\\
+補題\ref{lem:Eb} & \code{lemma_4_1}, \code{extend_b_full} & \code{Paper}, \code{Surgery}\\
+補題\ref{lem:D} & \code{baseD_isTiling}, \code{baseD_faultFree}, & \code{BaseD}\\*
+ & \code{baseD_right_stack}\\
+命題\ref{prop:I} & \code{suff_I}, \code{hasFaultFreeTiling_caseI} & \code{Sufficiency}, \code{CaseI}\\
+補題\ref{lem:E} & \code{baseE_isTiling}, \code{baseE_faultFree}, & \code{CaseII}\\*
+ & \code{baseE_right_stack}\\
+命題\ref{prop:II} & \code{suff_II}, \code{hasFaultFreeTiling_caseII} & \code{Sufficiency}, \code{CaseII}\\
+補題\ref{lem:grow} & \code{lemma_6_1} & \code{CaseOne}\\
+補題\ref{lem:F} (1)、図\ref{fig:domino}の (a) & \code{baseF1_isTiling}, \code{baseF1_faultFree}, & \code{CaseOne}\\*
+ & \code{baseF1_right}, \code{baseF1_bottom}\\
+補題\ref{lem:F} (2) & \code{baseF2_isTiling}, \code{baseF2_faultFree}, & \code{CaseOne}\\*
+ & \code{baseF2_right}, \code{baseF2_bottom}\\
+命題\ref{prop:one} & \code{proposition_6_3}, \code{sufficiency_of_lt}, & \code{Paper}, \code{Sufficiency},\\*
+ & \code{hasFaultFreeTiling_one} & \code{CaseOne}\\
+命題\ref{prop:domino} & \code{proposition_6_4}, \code{hasFaultFreeTiling_two} & \code{Paper}, \code{CaseTwo}\\
+命題\ref{prop:gcd} & \code{hasFaultFreeTiling_iff_div_gcd} & \code{Scale}\\
+例\ref{ex:algo}（手順2） & \code{two_three_24_16_calc}, & \code{Paper}\\*
+ & \code{grahamCondition_two_three_24_16}\\
+例\ref{ex:algo}（手順3の盤面） & \code{hasFaultFreeTiling_two_three_24_13} & \code{Paper}\\
+例\ref{ex:algo}、図\ref{fig:ex}（$64$ 枚で存在） & \code{exists_two_three_24_16}, & \code{Paper}\\*
+ & \code{exists_four_six_48_32}\\
+注意\ref{rem:pillar}（置いた回数） & \code{pillar_bottom}, \code{pillar_bottom_new} & \code{PillarChoice}\\
+注意\ref{rem:pillar}（柱の選び方） & \code{right_column_A}, \code{pillar_rows}, \code{pillar_upper} & \code{PillarChoice}\\
+注意\ref{rem:pillar}（場合の選び方） & \code{other_case} & \code{PillarChoice}\\
+\end{longtable}}
+
+\Needspace*{12\baselineskip}
+\section{\texorpdfstring{例\ref{ex:algo}の \texttt{build} の出力}{例8.1の build の出力}}\label{sec:out}
+
+例\ref{ex:algo}の入力（$4\times6$ ブロック、$48\times32$ の盤面）について、Lean の関数 \code{build}（第\ref{sec:lean-corr}節）の実際の出力を示す（\code{brick_faultfree_lean} の \code{EvalExample.lean} による）。この付録では、行と列を、もとの長さ（手順1で $2$ で割る前の長さ）で数える。注意\ref{rem:pillar}の行と列は、その半分である。
+
+\gist[21]{\code{build} の値を表示させる命令と、その出力である（改行と字下げだけを、紙面に合わせて変えた）。\texttt{\#eval} は、式の値を計算して表示する命令である。出力の \code{some} は答えが返ったことを表し、続く括弧の中が、ブロックの一覧と、置いた回数 $66$ の組である。}
+\begin{leanout}
+#eval (build 4 6 48 32).map fun S => (listing 48 32 S.1, S.2)
+some
+ ([(0, 0, true), (0, 4, false), (0, 10, true), (0, 14, true),
+   (0, 18, true), (0, 22, true), (0, 26, false), (4, 4, false),
+   (4, 26, false), (6, 0, true), (6, 10, false), (6, 16, true),
+   (6, 20, false), (8, 4, false), (8, 26, false), (10, 10, false),
+   (10, 20, false), (12, 0, false), (12, 6, true), (12, 16, true),
+   (12, 26, false), (14, 10, false), (14, 20, false), (16, 0, false),
+   (16, 26, false), (18, 6, false), (18, 12, false), (18, 18, true),
+   (18, 22, true), (20, 0, false), (20, 26, false), (22, 6, false),
+   (22, 12, false), (24, 0, false), (24, 18, true), (24, 22, true),
+   (24, 26, false), (26, 6, false), (26, 12, false), (28, 0, false),
+   (28, 26, false), (30, 6, false), (30, 12, false), (30, 18, true),
+   (30, 22, true), (32, 0, false), (32, 26, false), (34, 6, false),
+   (34, 12, false), (36, 0, false), (36, 18, true), (36, 22, false),
+   (36, 28, true), (38, 6, false), (38, 12, false), (40, 0, false),
+   (40, 22, false), (42, 6, true), (42, 10, true), (42, 14, true),
+   (42, 18, true), (42, 28, true), (44, 0, false), (44, 22, false)],
+  66)
+\end{leanout}
+
+\noindent
+\code{build} の値のうち、敷き詰めは有限集合で、並び順がない。そこで、表示のための関数 \code{listing} で、盤面の行と列の順に並べた（出力の記録は \code{logs/eval_example.log}）。一覧は $64$ 項で、$\A$ 型（\code{rot = true}。ここでは縦 $6$、横 $4$）が $22$ 枚、$\B$ 型（\code{rot = false}。縦 $4$、横 $6$）が $42$ 枚である。行と列は $0$ から数える。たとえば、最初の項 \code{(0, 0, true)} は、行 $0$〜$5$、列 $0$〜$3$ を覆う。この一覧を描いたものが、図\ref{fig:ex}の手順5の図である。図\ref{fig:overlay}は、その図をもとの長さで描き直し、ブロックの一枚一枚に、一覧の項と、一覧での順番（$1$〜$64$。以下、番号と呼ぶ）を重ねたものである。
+
+\begin{figure}[p]
+\centering
+\input{figs/overlay.tex}
+\caption{図\ref{fig:ex}の手順5の配置（$4\times6$ ブロック $64$ 枚による $48\times32$ の盤面）に、\code{build 4 6 48 32} の出力を重ねたもの。太字は出力の一覧での順番（番号）、その下は項 \code{(row, col, rot)} で、濃く塗ったマスが、その項の示す左上のマス（行 \code{row}、列 \code{col}）である。行は上から、列は左から、$0$ から数える。青が $\A$ 型（\code{rot = true}）、橙が $\B$ 型（\code{rot = false}）。斜線は、手順4で新しく置いた $14$ 枚である。赤い太枠は、手順4で取り除いた柱の跡（列 $22$〜$25$、行 $36$〜$47$）である。}
+\label{fig:overlay}
+\end{figure}
+
+注意\ref{rem:pillar}の内容を、図\ref{fig:overlay}の番号で言い直す。斜線をつけた $14$ 枚のうち、柱の跡から右へ幅 $6$ を埋める $\B$ 型 $3$ 枚は $52$, $57$, $64$ 番（一覧の \code{(36, 22, false)}, \code{(40, 22, false)}, \code{(44, 22, false)}）である。新しい右端に置き直した $\A$ 型 $2$ 枚は $53$, $62$ 番（\code{(36, 28, true)}, \code{(42, 28, true)}）である。取り除いた柱の $2$ 枚（赤い太枠の中にあったもの）は一覧にはなく、その跡は上の $\B$ 型 $3$ 枚が覆う。その代わりに新しい右端に置き直したのが、上の $\A$ 型 $2$ 枚である。柱より上で列 $26$〜$31$ を埋める $\B$ 型 $9$ 枚は $7$, $9$, $15$, $21$, $25$, $31$, $37$, $41$, $47$ 番である。注意\ref{rem:pillar}で述べたもう一つの柱（$r=12$。もとの長さでは行 $24$〜$35$）は、$36$, $45$ 番（\code{(24, 22, true)}, \code{(30, 22, true)}）である。
+
+出力の枠は、計算の結果の表示であり、Lean の核が検査した証明ではない。その値が、図\ref{fig:ex}の配置を $2$ 倍にしたものと $66$ の組に等しいことは、定理 \code{build_four_six_48_32} が保証する。図\ref{fig:overlay}とこの付録の番号は、出力の記録と照合した（第\ref{sec:checks}節）。
+
+
+
+\clearpage
+\phantomsection\addcontentsline{toc}{section}{参考文献}
+{\small
+\begin{thebibliography}{99}
+\interlinepenalty=10000
+\item[]\hspace*{-\leftmargin}\parbox{\textwidth}{\small 各項目の終わりの〔\ 〕は、確かめ方を表す。〔原文〕は、原本の写しか、原文の画面を直接見たもので、見た範囲を添えた。〔抽出〕は、公開されている本文を取得ツール（AI が文書を読んで内容を返すもの）で取り出したもの、その要約、または AI による訳で確かめたものである。短い引用で文面まで確かめた箇所は、そう添えた。原文の画面とは照合しておらず、図と表は、訳に写したものを除いて見ていない。〔未見〕は、題や書誌を、ほかの文献や索引で確かめただけのものである。ソフトウェアの文献（\cite{Lean4,Mathlib}）には印をつけていない。DOI、号、出版社は、確かめられたものだけを記した。\strut}
+\bibitem{AP} M.~Aanjaneya and S.~P.~Pal, Faultfree tromino tilings of rectangles, arXiv:math/0610925, 2006. 〔抽出〕
+\bibitem{AKR} M.~Aggarwal, H.~Koley and S.~Ram, Straight polyomino tilings of rectangles and special rim-hook tableaux, arXiv:2604.21852, 2026. 〔抽出〕v2（2026年6月の版）による。
+\bibitem{AggarwalRam} M.~Aggarwal and S.~Ram, Generating functions for straight polyomino tilings of narrow rectangles, \emph{J. Integer Seq.} \textbf{26}, 2023, Article 23.1.4. 〔抽出〕
+\bibitem{AlabiDresden} O.~J.~Alabi and G.~Dresden, Fault-free tilings of the $3\times n$ rectangle with squares and dominos, \emph{J. Integer Seq.} \textbf{24}, 2021, Article 21.1.2. 〔抽出〕
+\bibitem{ArdilaStanley} F.~Ardila and R.~P.~Stanley, Tilings, \emph{Math. Intelligencer} \textbf{32}(4), 2010, pp.~32--43. doi:10.1007/s00283-010-9160-9. 〔抽出〕arXiv:math/0501170 の版による。
+\bibitem{AtkinsonLunnon} M.~D.~Atkinson and W.~F.~Lunnon, Regular fault-free rectangles, \emph{Math. Gazette} \textbf{64}(428), 1980, pp.~99--106. doi:10.2307/3615082. 〔抽出〕出版社のページにある冒頭の抜粋だけ。
+\bibitem{Avigad} J.~Avigad, A formalization of the mutilated chessboard problem, 2019, \url{https://www.andrew.cmu.edu/user/avigad/Papers/mutilated.pdf}（2026年12月24日閲覧）. 〔抽出〕
+\bibitem{BeckRobins} M.~Beck and S.~Robins, A formula related to the Frobenius problem in two dimensions, in: \emph{Number Theory: New York Seminar 2003}, Springer, 2004, pp.~17--23. doi:10.1007/978-1-4419-9060-0\_2. 〔抽出〕同じ著者による、題の異なる arXiv:math/0204037 による。出版された版は見ていない。
+\bibitem{BowerMichael} R.~J.~Bower and T.~S.~Michael, When can you tile a box with translates of two given rectangular bricks?, \emph{Electron. J. Combin.} \textbf{11}, 2004, \#N7. doi:10.37236/1848. 〔原文〕第3節の補題と、その証明の初め。ほかの部分は〔抽出〕。
+\bibitem{deBruijn} N.~G.~de~Bruijn, Filling boxes with bricks, \emph{Amer. Math. Monthly} \textbf{76}, 1969, pp.~37--40. doi:10.2307/2316785. 〔抽出〕大学の個人のページにある写しによる。Theorem~1 と問題の由来は、短い引用で確かめた。
+\bibitem{Lean4} L.~de~Moura and S.~Ullrich, The Lean 4 theorem prover and programming language, in: \emph{Automated Deduction -- CADE 28}, Lecture Notes in Computer Science \textbf{12699}, Springer, 2021, pp.~625--635. doi:10.1007/978-3-030-79876-5\_37.
+\bibitem{DettlingGoetzinger} T.~E.~Dettling and A.~Goetzinger, Fault-free tilings, \emph{Mathematics Undergraduate Research}, ScholarWorks@GVSU, Grand Valley State University, 2022, \url{https://scholarworks.gvsu.edu/mathundergrad/6/}（2026年12月24日閲覧）. 〔抽出〕
+\bibitem{Blueprint} Formalization blueprint for ``An Introduction to Algebraic Combinatorics'' by Darij Grinberg, \url{https://faabian.github.io/algebraic-combinatorics/sect0049.html}. 該当部分の Lean の定義と定理：\url{https://faabian.github.io/algebraic-combinatorics/docs/AlgebraicCombinatorics/Details/DominoTilings.html}（どちらも2026年12月23日閲覧）. 〔抽出〕切れ目の定義の説明と、高さ $3$ の分類の命題。Lean の定義 \code{hasFaultAt}, \code{isFaultfree} と定理 \code{faultfree_classification} は、名前があることまでを確かめた。ビルドはしていない。
+\bibitem{Gardner} M.~Gardner, Polyominoes and fault-free rectangles, in: \emph{Martin Gardner's New Mathematical Diversions from Scientific American}, 1966, Chapter~13, pp.~150--161. 訳書：M.~ガードナー，岩沢宏和・上原隆平監訳，『ガードナーの新・数学娯楽』，日本評論社，2016，第13章「ポリオミノと断層線なし長方形」. 〔未見〕
+\bibitem{Gloeckle} F.~Gloeckle, A.~Rammal, C.~Arnal, R.~Munos, V.~Cabannes, G.~Synnaeve and A.~Hayat, Automatic textbook formalization, arXiv:2604.03071, 2026. 〔抽出〕付録の一部を除く。
+\bibitem{Golomb} S.~W.~Golomb, \emph{Polyominoes}, Scribner's, 1965. 〔未見〕文献\cite{AtkinsonLunnon,Turner}の引用による。
+\bibitem{Golomb2} S.~W.~Golomb, \emph{Polyominoes: Puzzles, Patterns, Problems, and Packings}, 2nd ed., Princeton University Press, 1994. 訳書：S.~ゴロム，川辺治之訳，『箱詰めパズル ポリオミノの宇宙』，日本評論社，2014. 〔抽出〕第2章の要約だけ。公開されている本文は第1章までで、要約を本文と照合できていない。
+\bibitem{Graham} R.~L.~Graham, Fault-free tilings of rectangles, in: D.~A.~Klarner (ed.), \emph{The Mathematical Gardner}, Wadsworth, Belmont, CA, 1981, pp.~120--126. 〔原文〕全文。
+\bibitem{Kelly} J.~B.~Kelly, Polynomials and polyominoes, \emph{Amer. Math. Monthly} \textbf{73}, 1966, pp.~464--471. 〔抽出〕大学のページにある再入力版による。
+\bibitem{Klarner} D.~A.~Klarner, Packing a rectangle with congruent $N$-ominoes, \emph{J. Combin. Theory} \textbf{7}(2), 1969, pp.~107--115. doi:10.1016/S0021-9800(69)80044-X. 〔抽出〕Theorem~5 とその系の要約だけ。2026年12月24日の確かめ直しでは、本文に届かなかった。
+\bibitem{Mathlib} The mathlib Community, The Lean mathematical library, in: \emph{Proceedings of the 9th ACM SIGPLAN International Conference on Certified Programs and Proofs (CPP 2020)}, ACM, 2020, pp.~367--381. doi:10.1145/3372885.3373824.
+\bibitem{Montelius} E.~Montelius, Fault-free tileability of rectangles, cylinders, tori, and M\"obius strips with dominoes, arXiv:1912.04445, 2019. 〔抽出〕
+\bibitem{FunWithTilings} T.~Nipkow and L.~C.~Paulson, Fun with tilings, \emph{Archive of Formal Proofs}, November 2008, \url{https://isa-afp.org/entries/FunWithTilings.html}（2026年12月24日閲覧）. 〔抽出〕
+\bibitem{OEIS} The On-Line Encyclopedia of Integer Sequences, 数列 A124997（D.~E.~Knuth, 2008）, \url{https://oeis.org/A124997}（2026年12月24日閲覧）. 〔抽出〕
+\bibitem{Paulson} L.~C.~Paulson, A simple formalization and proof for the mutilated chess board, Technical Report UCAM-CL-TR-394, Computer Laboratory, University of Cambridge, 1996. doi:10.48456/tr-394. 雑誌版：\emph{Logic J. IGPL} \textbf{9}(3), 2001, pp.~475--485. doi:10.1093/jigpal/9.3.475. 〔抽出〕技術報告による。雑誌版は冒頭だけ。
+\bibitem{Raychev} A.~I.~Raychev, Four-arm polyominoes in Golomb's hierarchy: a complete classification with Lean verification, arXiv:2609.13641, 2026. 〔抽出〕プレプリント。
+\bibitem{Robinson} P.~J.~Robinson, Fault-free rectangles tiled with rectangular polyominoes, in: E.~J.~Billington, S.~Oates-Williams and A.~P.~Street (eds.), \emph{Combinatorial Mathematics IX}, Lecture Notes in Mathematics \textbf{952}, Springer, 1982, pp.~372--377. doi:10.1007/BFb0061992. 〔原文〕冒頭の2ページ（pp.~372--373）だけ。
+\bibitem{Scherer} K.~Scherer, Minimal fault-free rectangles packed with $I_n$-polyominoes, \emph{J. Rec. Math.} \textbf{13}(1), 1980--81, pp.~4--6. 〔未見〕結果と書誌は文献\cite{Robinson}による。ページは、別の文献の文献表による。
+\bibitem{Turner} J.~Turner, On subtilings of polyomino tilings, arXiv:1602.05784, 2016. 〔抽出〕Golomb と Robinson の文献を引用した箇所は、短い引用で確かめた。
+\bibitem{Wagon} S.~Wagon, Fourteen proofs of a result about tiling a rectangle, \emph{Amer. Math. Monthly} \textbf{94}(7), 1987, pp.~601--617. 〔抽出〕賞の紹介のページにある要旨だけ。
+\bibitem{MathWorld} E.~W.~Weisstein, Fault-free rectangle, \emph{MathWorld--A Wolfram Web Resource}, \url{https://mathworld.wolfram.com/Fault-FreeRectangle.html}（2026年12月23日閲覧）. 〔抽出〕
+\bibitem{TwsfElem} 林子欽，陳沛琦，水泥工人的困擾，台湾 第51回中小学科学展覧会，作品080408，2011. \url{https://twsf.ntsec.gov.tw/activity/race-1/51/pdf/080408.pdf}（2026年12月24日閲覧）. 〔抽出〕
+\bibitem{TwsfHigh} 林子欽，矩形中無貫穿線之研究與探討，台湾 第54回中小学科学展覧会，中学数学科第三位，作品030407，2014. \url{https://twsf.ntsec.gov.tw/activity/race-1/54/pdf/030407.pdf}（2026年12月24日閲覧）. 〔抽出〕AI による非公式の日本語訳で全文を読んだ。図と表は、訳に写したものを見た。第\ref{sec:twsf}節に挙げた六つの箇所の文面は、原本とも照合した。
+\end{thebibliography}}
+
+\end{document}

@@ -1,0 +1,157 @@
+# lake build の記録。Mathlib はビルド済みのものを使い、このフォルダの分は、まっさらな状態からビルドした。
+✔ [2187/2254] Built BrickFaultFree.Defs (794ms)
+✔ [2189/2254] Built BrickFaultFree.Basic (1.0s)
+✔ [2191/2254] Built BrickFaultFree.Weight (999ms)
+✔ [2193/2254] Built BrickFaultFree.Scale (1.2s)
+✔ [2195/2254] Built BrickFaultFree.Necessity (3.5s)
+✔ [2197/2254] Built BrickFaultFree.Bounds (1.0s)
+✔ [2199/2254] Built BrickFaultFree.Tiles (1.5s)
+✔ [2201/2254] Built BrickFaultFree.Surgery (3.4s)
+✔ [2203/2254] Built BrickFaultFree.BaseD (13s)
+✔ [2205/2254] Built BrickFaultFree.CaseI (937ms)
+✔ [2207/2254] Built BrickFaultFree.CaseII (5.1s)
+✔ [2209/2254] Built BrickFaultFree.CaseOne (10s)
+✔ [2211/2254] Built BrickFaultFree.CaseTwo (1.8s)
+✔ [2213/2254] Built BrickFaultFree.Sufficiency (921ms)
+✔ [2215/2254] Built BrickFaultFree.Main (1.1s)
+✔ [2217/2254] Built BrickFaultFree.General (1.3s)
+✔ [2219/2254] Built BrickFaultFree.Minimal (2.2s)
+✔ [2221/2254] Built BrickFaultFree.Paper (1.1s)
+✔ [2223/2254] Built BrickFaultFree.Algorithm (2.6s)
+✔ [2225/2254] Built BrickFaultFree.Related (2.0s)
+✔ [2227/2254] Built BrickFaultFree.Figures (14s)
+✔ [2229/2254] Built BrickFaultFree.PillarChoice (7.3s)
+✔ [2231/2254] Built BrickFaultFree (688ms)
+✔ [2233/2254] Built Twsf030407.Defs (799ms)
+✔ [2235/2254] Built Twsf030407.Check (850ms)
+✔ [2237/2254] Built Twsf030407.Tables (24s)
+✔ [2239/2254] Built Twsf030407.Domino (3.8s)
+✔ [2241/2254] Built Twsf030407.OneB (1.2s)
+✔ [2243/2254] Built Twsf030407.AB (3.9s)
+✔ [2245/2254] Built Twsf030407.Construction (97s)
+✔ [2247/2254] Built Twsf030407.Compare (26s)
+✔ [2249/2254] Built Twsf030407 (703ms)
+ℹ [2252/2254] Built AxiomCheck (1.9s)
+info: AxiomCheck.lean:16:0: 2687 個の宣言 (うち Twsf030407 の 1287 個) を調べ、標準以外の公理への依存はなかった
+info: AxiomCheck.lean:37:0: 'Twsf.checkTiling_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:38:0: 'Twsf.checkFF_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:40:0: 'Twsf.fig7_ok' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:41:0: 'Twsf.fig8_ok' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:42:0: 'Twsf.table3_ok' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:43:0: 'Twsf.table4_ok' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:44:0: 'Twsf.table5_ok' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:45:0: 'Twsf.table6_ok' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:46:0: 'Twsf.fig39_ok' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:47:0: 'Twsf.fig41_ok' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:48:0: 'Twsf.fig42_ok' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:49:0: 'Twsf.fig43_ok' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:50:0: 'Twsf.fig44_ok' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:51:0: 'Twsf.fig45_ok' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:52:0: 'Twsf.fig6_values' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:53:0: 'Twsf.fig7_values' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:54:0: 'Twsf.fig8_values' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:56:0: 'Twsf.thm1' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:57:0: 'Twsf.row_equation' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:58:0: 'Twsf.col_equation' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:59:0: 'Twsf.lemma1' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:60:0: 'Twsf.lemma2' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:61:0: 'Twsf.card_eq_sum' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:62:0: 'Twsf.thm2_even_sum' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:63:0: 'Twsf.thm2_even_ineq' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:64:0: 'Twsf.thm2_odd_sum' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:65:0: 'Twsf.thm2_odd_ineq' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:66:0: 'Twsf.thm2_even' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:67:0: 'Twsf.thm2_odd' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:68:0: 'Twsf.domino_bounds' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:69:0: 'Twsf.not_six_six' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:70:0: 'Twsf.exists_right_vertical' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:71:0: 'Twsf.thm3_right' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:72:0: 'Twsf.thm3' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:73:0: 'Twsf.thm3_literal_counterexample' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:74:0: 'Twsf.reach_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:75:0: 'Twsf.sec3_4_fixed' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:76:0: 'Twsf.sec3_4_literal_counterexample' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:77:0: 'Twsf.domino_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:78:0: 'Twsf.table1' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:79:0: 'Twsf.table2' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:80:0: 'Twsf.sec3_5_odd' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:81:0: 'Twsf.sec3_5_even' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:82:0: 'Twsf.concl4_fixed' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:83:0: 'Twsf.concl4_literal_counterexample' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:84:0: 'Twsf.no_small_width' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:85:0: 'Twsf.graham_plus_four' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:86:0: 'Twsf.six_six_count' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:88:0: 'Twsf.thm4' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:89:0: 'Twsf.oneB_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:90:0: 'Twsf.lemma3' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:91:0: 'Twsf.lemma3_cases' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:92:0: 'Twsf.lemma3_literal_counterexample' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:93:0: 'Twsf.thm5_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:94:0: 'Twsf.thm5_min' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:95:0: 'Twsf.thm5_case1' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:96:0: 'Twsf.thm5_case3' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:97:0: 'Twsf.thm6' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:98:0: 'Twsf.thm6_counterexample' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:99:0: 'Twsf.thm6_two' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:100:0: 'Twsf.thm6_literal_counterexample' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:101:0: 'Twsf.concl8_fixed' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:102:0: 'Twsf.concl8_literal_counterexample_swap' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:103:0: 'Twsf.concl8_literal_counterexample_two' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:104:0: 'Twsf.litreview_oneB_counterexample' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:105:0: 'Twsf.litreview_oneB_fixed' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:106:0: 'Twsf.table4_cond' depends on axioms: [propext]
+info: AxiomCheck.lean:107:0: 'Twsf.table5_cond' depends on axioms: [propext]
+info: AxiomCheck.lean:109:0: 'Twsf.left_edge_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:110:0: 'Twsf.thm7' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:111:0: 'Twsf.lemma4' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:112:0: 'Twsf.lemma4_numeric' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:113:0: 'Twsf.lemma5' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:114:0: 'Twsf.rep_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:115:0: 'Twsf.lemma6' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:116:0: 'Twsf.lemma7' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:117:0: 'Twsf.lemma8' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:118:0: 'Twsf.lemma8_not_dvd' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:119:0: 'Twsf.lemma9' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:120:0: 'Twsf.lemma10' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:121:0: 'Twsf.thm8' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:122:0: 'Twsf.thm8_area' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:123:0: 'Twsf.minimal_of_thm8_abstract' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:124:0: 'Twsf.minimal_of_thm8' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:125:0: 'Twsf.lemma11' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:126:0: 'Twsf.lemma12' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:127:0: 'Twsf.lemma13' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:128:0: 'Twsf.lemma14' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:129:0: 'Twsf.thm9' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:130:0: 'Twsf.thm9_both' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:131:0: 'Twsf.thm10' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:132:0: 'Twsf.thm10_case1' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:133:0: 'Twsf.thm10_case2' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:134:0: 'Twsf.sec5_5_counterexample' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:135:0: 'Twsf.thm10_zero_counterexample' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:136:0: 'Twsf.concl12' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:137:0: 'Twsf.table6_cond' depends on axioms: [propext]
+info: AxiomCheck.lean:139:0: 'Twsf.discussion_0' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:140:0: 'Twsf.discussion_1' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:141:0: 'Twsf.discussion_two_reps' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:142:0: 'Twsf.discussion_form' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:143:0: 'Twsf.discussion_2' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:144:0: 'Twsf.abstract_counterexample' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:145:0: 'Twsf.abstract_fixed' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:147:0: 'Twsf.figG1_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:148:0: 'Twsf.figG2_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:149:0: 'Twsf.fig23_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:150:0: 'Twsf.fig38_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:151:0: 'Twsf.fig40_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:152:0: 'Twsf.hnt_G1' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:153:0: 'Twsf.hnt_G2' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:154:0: 'Twsf.thm10_by_figures' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:155:0: 'Twsf.figG1_eq_figs' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:156:0: 'Twsf.figG2_eq_figs' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:158:0: 'Twsf.table6_eq_figG1' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:159:0: 'Twsf.table6_eq_figG2' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:160:0: 'Twsf.table6_eq_figG2_transpose' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:161:0: 'Twsf.table345_eq_figG1' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:162:0: 'Twsf.fig38_vs_baseD' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:163:0: 'Twsf.fig38_vs_robinson' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AxiomCheck.lean:164:0: 'Twsf.fig40_vs_baseE' depends on axioms: [propext, Classical.choice, Quot.sound]
+Build completed successfully (2254 jobs).

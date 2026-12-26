@@ -1,0 +1,49 @@
+# 自動の検証。更新のたびに、二つの Lean のフォルダをビルドし、検査をまとめて走らせる。
+# Continuous integration: on every push, build both Lean folders and run all checks.
+#
+# lake build は、ライブラリのほかに検査用のファイル (AxiomCheck, StatementCheck, EvalExample) もビルドする。
+# 公理、宣言の個数、論文に引用した文面のどれかが合わなければ、ここで失敗する。
+# run_checks.py は、出力を記録 (*.log) と比べ、陰性対照も走らせる。
+name: checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install elan (the Lean version is fixed by lean-toolchain)
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Build brick_faultfree_lean
+        working-directory: brick_faultfree_lean
+        run: |
+          lake exe cache get
+          lake build
+
+      # 二つのフォルダは同じ版の Mathlib を使う (lake-manifest.json が同じ)。容量と時間を節約するため、取得済みのものを共有する。
+      # Both folders use the same Mathlib revision; share the downloaded copy to save disk space and time.
+      - name: Build twsf_030407_lean
+        working-directory: twsf_030407_lean
+        run: |
+          python3 -c "import json; p=[json.load(open(f))['packages'] for f in ('lake-manifest.json','../brick_faultfree_lean/lake-manifest.json')]; assert p[0]==p[1], 'the two lake-manifest.json files list different packages'"
+          mkdir -p .lake
+          ln -s "$PWD/../brick_faultfree_lean/.lake/packages" .lake/packages
+          lake build
+
+      - name: Lean checks, compared with the logs
+        run: python3 run_checks.py --lean
+
+      - name: Other checks (Python only), compared with the logs
+        run: python3 run_checks.py

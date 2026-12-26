@@ -1,0 +1,2 @@
+$ lake env lean StatementCheck.lean
+終了コード 0
